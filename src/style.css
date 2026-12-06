@@ -1,0 +1,105 @@
+/* Every colour, font and size comes from the design system in src/theme.css. */
+:root {
+  font-family: var(--font-body);
+  font-size: var(--font-size-body);
+  color: var(--color-text);
+  background: var(--color-bg);
+}
+
+body {
+  margin: 0 auto;
+  max-width: var(--page-max-width);
+  padding: var(--space-6);
+}
+
+h1 {
+  margin: 0;
+  font-size: var(--font-size-title);
+}
+.subtitle {
+  margin: var(--space-1) 0 0;
+  color: var(--color-muted);
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-5) 0;
+}
+
+button {
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-panel);
+  border: var(--border-width) solid var(--color-line);
+  border-radius: var(--radius-control);
+  padding: var(--space-2) var(--space-4);
+  cursor: pointer;
+}
+button:hover {
+  border-color: var(--color-muted);
+}
+button.primary {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: var(--font-weight-bold);
+}
+button[aria-pressed='true'] strong {
+  color: var(--color-portal);
+}
+
+.map-name {
+  color: var(--color-muted);
+  margin-left: auto;
+}
+
+.views {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)); /* minmax(0, …): lets each view shrink below its map width */
+  gap: var(--space-4);
+}
+
+.view {
+  background: var(--color-panel);
+  border: var(--border-width) solid var(--color-line);
+  border-radius: var(--radius-panel);
+  padding: var(--space-4);
+}
+.view h2 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-size-heading);
+}
+.hint {
+  color: var(--color-muted);
+  font-weight: var(--font-weight-normal);
+  font-size: var(--font-size-small);
+  margin-left: var(--space-2);
+}
+
+.stage {
+  display: flex;
+  justify-content: center;
+}
+
+.view canvas {
+  display: block; /* its size is set in src/view.js */
+  image-rendering: pixelated;
+}
+
+.result {
+  margin: var(--space-3) 0 0;
+  min-height: 1lh; /* keeps one line of room, so the page doesn't jump when a result appears */
+}
+
+footer {
+  margin-top: var(--space-6);
+  color: var(--color-muted);
+  font-size: var(--font-size-small);
+}
+
+#error {
+  color: var(--color-danger);
+  white-space: pre-wrap;
+}
