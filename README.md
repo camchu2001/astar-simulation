@@ -1,7 +1,7 @@
 # astar-simulation
 
 Class: CS 5800/3000 Fall 2026
-Project: A* algorithm simulation 
+Project: A* algorithm simulation
 
 - A browser demo: an explorer uses A* to reach a treasure while spending as little energy as possible.
 - Two views show the same map searched with two heuristics, **Zero** and **Manhattan**, so you can compare their routes and energy.
@@ -35,3 +35,4 @@ GitHub Actions runs lint, the format check, the tests and the build on every pus
 ## Credits
 
 - AI tools: Claude Code
+- Fonts: Press Start 2P and Pixelify Sans (SIL Open Font License), bundled through Fontsource

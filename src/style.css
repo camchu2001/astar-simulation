@@ -6,100 +6,234 @@
   background: var(--color-bg);
 }
 
+/* A full-height column, so the footer can sit in the bottom-right corner of the screen. */
 body {
-  margin: 0 auto;
-  max-width: var(--page-max-width);
-  padding: var(--space-6);
-}
-
-h1 {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-height: 100dvh;
   margin: 0;
-  font-size: var(--font-size-title);
-}
-.subtitle {
-  margin: var(--space-1) 0 0;
-  color: var(--color-muted);
+  padding: var(--space-10) var(--space-4) var(--space-4);
 }
 
-.controls {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  margin: var(--space-5) 0;
-}
-
-button {
-  font: inherit;
-  color: var(--color-text);
-  background: var(--color-panel);
-  border: var(--border-width) solid var(--color-line);
-  border-radius: var(--radius-control);
-  padding: var(--space-2) var(--space-4);
-  cursor: pointer;
-}
-button:hover {
-  border-color: var(--color-muted);
-}
-button.primary {
-  background: var(--color-accent);
-  border-color: var(--color-accent);
-  color: var(--color-on-accent);
-  font-weight: var(--font-weight-bold);
-}
-button[aria-pressed='true'] strong {
-  color: var(--color-portal);
-}
-
-.map-name {
-  color: var(--color-muted);
-  margin-left: auto;
-}
-
-.views {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr)); /* minmax(0, …): lets each view shrink below its map width */
-  gap: var(--space-4);
-}
-
-.view {
-  background: var(--color-panel);
-  border: var(--border-width) solid var(--color-line);
-  border-radius: var(--radius-panel);
-  padding: var(--space-4);
-}
-.view h2 {
-  margin: 0 0 var(--space-3);
-  font-size: var(--font-size-heading);
-}
-.hint {
-  color: var(--color-muted);
-  font-weight: var(--font-weight-normal);
-  font-size: var(--font-size-small);
-  margin-left: var(--space-2);
-}
-
-.stage {
-  display: flex;
-  justify-content: center;
-}
-
-.view canvas {
-  display: block; /* its size is set in src/view.js */
+/* The night scene behind everything (src/backdrop.js sets its size). */
+#backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  min-height: 100lvh; /* the window's tallest height (a phone's address bar hidden), read by src/backdrop.js */
+  z-index: -1;
   image-rendering: pixelated;
 }
 
-.result {
-  margin: var(--space-3) 0 0;
-  min-height: 1lh; /* keeps one line of room, so the page doesn't jump when a result appears */
+/*
+ * Pixel frame: an outline one --pixel thick round the box, drawn as four box-shadows so it can join an element's own
+ * shadows. The corners are left out, which rounds them the way pixel art does. Set --frame-colour to recolour it.
+ */
+.panel,
+button {
+  --frame-colour: var(--color-frame);
+  --frame:
+    0 calc(-1 * var(--pixel)) 0 0 var(--frame-colour), 0 var(--pixel) 0 0 var(--frame-colour),
+    calc(-1 * var(--pixel)) 0 0 0 var(--frame-colour), var(--pixel) 0 0 0 var(--frame-colour);
 }
 
+/* Text straight on the sky gets a hard dark outline, like game text, so the stars don't run into it. */
+.subtitle,
 footer {
-  margin-top: var(--space-6);
+  --outline: calc(-1 * var(--text-outline));
+  text-shadow:
+    var(--text-outline) 0 0 var(--color-shadow),
+    var(--outline) 0 0 var(--color-shadow),
+    0 var(--text-outline) 0 var(--color-shadow),
+    0 var(--outline) 0 var(--color-shadow);
+}
+
+/* Title screen header */
+header {
+  text-align: center;
+}
+h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-title);
+  font-weight: var(--font-weight-normal);
+  line-height: var(--line-height-display);
+  text-transform: uppercase;
+  color: var(--color-title);
+  text-shadow:
+    var(--pixel) var(--pixel) 0 var(--color-title-shadow),
+    calc(2 * var(--pixel)) calc(2 * var(--pixel)) 0 var(--color-shadow);
+}
+.subtitle {
+  margin: var(--space-3) 0 0;
+  color: var(--color-muted);
+}
+
+/* The controls panel on the left, the two views on the right; the views wrap below the controls on a narrow screen. */
+.layout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-6);
+  width: 100%;
+  max-width: var(--page-max-width);
+  margin: var(--space-10) auto 0;
+}
+
+/* A game window: a raised panel with a pixel frame and a drop shadow. */
+.panel {
+  background: var(--color-panel);
+  padding: var(--space-4);
+  box-shadow:
+    inset var(--pixel) var(--pixel) 0 0 var(--color-bevel-light),
+    inset calc(-1 * var(--pixel)) calc(-1 * var(--pixel)) 0 0 var(--color-bevel-dark),
+    var(--frame),
+    0 calc(var(--pixel) + var(--shadow-depth)) 0 0 var(--color-shadow);
+}
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+button {
+  --face: var(--color-button);
+  --face-hover: var(--color-button-hover);
+  --bevel-light: var(--color-button-bevel-light);
+  --bevel-dark: var(--color-bevel-dark);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  font: inherit;
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+  background: var(--face);
+  border: 0;
+  border-radius: 0;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  cursor: pointer;
+  box-shadow:
+    inset 0 var(--pixel) 0 0 var(--bevel-light),
+    inset 0 calc(-1 * var(--pixel)) 0 0 var(--bevel-dark),
+    var(--frame),
+    0 var(--shadow-depth) 0 0 var(--color-shadow);
+}
+button:hover {
+  background: var(--face-hover);
+}
+/* Pressed: the button drops onto its shadow. */
+button:active {
+  translate: 0 var(--pixel);
+  box-shadow:
+    inset 0 var(--pixel) 0 0 var(--bevel-dark),
+    var(--frame);
+}
+button:focus-visible {
+  outline: var(--pixel) solid var(--color-accent-light);
+  outline-offset: var(--shadow-depth);
+}
+button.primary {
+  --face: var(--color-accent);
+  --face-hover: var(--color-accent-hover);
+  --bevel-light: var(--color-accent-light);
+  --bevel-dark: var(--color-accent-dark);
+  --frame-colour: var(--color-title-shadow);
+  color: var(--color-on-accent);
+}
+
+/*
+ * The portal's light: dark when closed, glowing violet when open. Left-aligned so it stays put when the word
+ * changes.
+ */
+#portal-toggle {
+  justify-content: flex-start;
+}
+#portal-toggle::before {
+  content: '';
+  width: var(--portal-light-size);
+  height: var(--portal-light-size);
+  background: var(--color-inset);
+}
+#portal-toggle[aria-pressed='true']::before {
+  background: var(--color-portal);
+  box-shadow: 0 0 0 var(--pixel) var(--color-portal-dark);
+}
+#portal-state {
+  min-width: var(--portal-state-width);
+  text-align: left;
+}
+
+/* The two views */
+.views {
+  flex: 1 1 var(--views-min-width);
+  min-width: 0; /* lets the views shrink below their map width */
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6);
+}
+
+.view {
+  /* Heading, map and readout share rows across both views, so the maps line up even when one heading wraps. */
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  grid-template-columns: minmax(0, 1fr); /* lets the map shrink */
+  row-gap: var(--space-4);
+}
+.view h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-heading);
+  font-weight: var(--font-weight-normal);
+  line-height: var(--line-height-display);
+  text-transform: uppercase;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: start;
+  gap: var(--space-2) var(--space-3);
+}
+.hint {
+  font-family: var(--font-formula);
+  font-size: var(--font-size-small);
+  text-transform: none;
+  color: var(--color-muted);
+  background: var(--color-inset);
+  padding: 0 var(--space-2);
+}
+
+/* The map fills its column; smoothing off keeps the art pixels sharp at any size. */
+.view canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  /* A dark rim, outside the canvas so it doesn't change the map's size. */
+  box-shadow: 0 0 0 var(--pixel) var(--color-inset);
+}
+
+/* The energy readout under each map */
+.result {
+  margin: var(--space-1) 0 0; /* with the row gap: clears the map's dark rim */
+  padding: var(--space-2) var(--space-3);
+  min-height: 1lh; /* keeps one line of room, so the page doesn't jump when a result appears */
+  color: var(--color-result);
+  background: var(--color-inset);
+}
+
+/* Bottom-right corner: pushed to the bottom of the screen, or below the views when the page is taller. */
+footer {
+  align-self: flex-end;
+  margin-top: auto;
+  padding-top: var(--space-8);
   color: var(--color-muted);
   font-size: var(--font-size-small);
 }
 
 #error {
+  margin: 0;
   color: var(--color-danger);
   white-space: pre-wrap;
 }

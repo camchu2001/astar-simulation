@@ -1,21 +1,12 @@
 // Draws one map and its search result on a plain 2D canvas, in a pixel-art style.
 //
-// How the pixel look works: the canvas is drawn at a tiny size (16 art pixels per tile), then CSS enlarges it by a
-// whole number with smoothing off (image-rendering: pixelated), so every art pixel becomes a crisp square.
-import './theme.css';
+// How the pixel look works: the canvas is drawn at a tiny size (16 art pixels per tile), then CSS enlarges it to fill
+// its column with smoothing off (image-rendering: pixelated), so every art pixel becomes a crisp square.
 import { ROCK, WALL } from './map.js';
+import { hash, swatch } from './art.js';
 
 /** Size of one map tile in art pixels. */
 const TILE = 16;
-
-const rootStyle = getComputedStyle(document.documentElement);
-
-/** A palette colour from src/theme.css, e.g. swatch('pond-600'). Throws on a name the palette doesn't have. */
-function swatch(name) {
-  const colour = rootStyle.getPropertyValue(`--${name}`).trim();
-  if (!colour) throw new Error(`src/theme.css has no palette colour --${name}`);
-  return colour;
-}
 
 // What each part of the picture is painted with, picked from the palette.
 const C = {
@@ -93,29 +84,15 @@ const CHEST = {
  */
 
 /**
- * Draw `map` into `canvas`, sized to fit the canvas's parent (see `fit` below).
+ * Draw `map` into `canvas`. CSS stretches the canvas to its column's width (src/style.css).
  * @param {HTMLCanvasElement} canvas
  * @param {GameMap} map
  * @returns {{ show(result: SearchResult | null): void }}
  */
 export function createGridView(canvas, map) {
-  const W = map.width * TILE,
-    H = map.height * TILE;
-  canvas.width = W;
-  canvas.height = H;
+  canvas.width = map.width * TILE;
+  canvas.height = map.height * TILE;
   const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
-
-  // Whole-number scaling keeps every art pixel the same size (3.5x would make some pixels wider than others).
-  // Narrower than 1x, the map shrinks to fit instead: pixels that small can't stay crisp anyway.
-  const fit = () => {
-    const room = canvas.parentElement.clientWidth / W;
-    const scale = room >= 1 ? Math.floor(room) : room;
-    canvas.style.width = `${W * scale}px`;
-    canvas.style.height = `${H * scale}px`;
-  };
-  // Next frame: resizing the canvas changes the parent's height, which would re-trigger the observer in this frame.
-  new ResizeObserver(() => requestAnimationFrame(fit)).observe(canvas.parentElement);
-  fit();
 
   /** @type {SearchResult | null} */
   let result = null;
@@ -286,9 +263,4 @@ function sprite(ctx, { rows, colors }, px, py) {
       ctx.fillRect(px + i, py + j, 1, 1);
     }),
   );
-}
-
-/** A small repeatable number from a tile position, so the floor specks stay put between redraws. */
-function hash(x, y, i) {
-  return (Math.imul(x + 1, 73856093) ^ Math.imul(y + 1, 19349663) ^ Math.imul(i + 1, 83492791)) >>> 0;
 }
