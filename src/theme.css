@@ -3,8 +3,9 @@
  * Colours are a "night and lantern" palette taken from Pixelcore's sample art: night blues, lantern amber, storm
  * violet, island teal, terracotta.
  *
- * The palette swatches are named by colour family and shade (100 light, 950 dark); the pixel art (src/view.js) paints
- * with them. Everything after the palette is what the page styles (src/style.css) use, named for its job.
+ * The palette swatches are named by colour family and shade (100 light, 950 dark); the pixel art (src/view.js, the
+ * maps, and src/backdrop.js, the night scene) paints with them. Everything after the palette is what the page styles
+ * (src/style.css) use, named for its job.
  */
 :root {
   /* 1. Palette */
@@ -38,24 +39,43 @@
   --sea-800: #29395c;
 
   /* 2. Page colours */
-  --color-bg: var(--night-900);
+  --color-bg: var(--night-950); /* shows until the night scene behind the page is drawn */
   --color-panel: var(--night-800);
-  --color-line: var(--night-700);
+  --color-inset: var(--night-950); /* the dark wells the maps and results sit in */
+  --color-frame: var(--cliff-600); /* pixel outlines round panels and buttons */
+  --color-bevel-light: var(--night-700);
+  --color-bevel-dark: var(--night-900);
+  --color-shadow: var(--night-950);
   --color-text: var(--moon-100);
   --color-muted: var(--storm-300);
+  --color-title: var(--amber-300);
+  --color-title-shadow: var(--clay-600);
+  --color-button: var(--night-700);
+  --color-button-hover: var(--cliff-600);
+  --color-button-bevel-light: var(--cliff-600); /* the lit top edge of a button */
   --color-accent: var(--amber-400);
+  --color-accent-hover: var(--amber-300);
+  --color-accent-light: var(--amber-100);
+  --color-accent-dark: var(--clay-400);
   --color-on-accent: var(--night-950);
+  --color-result: var(--amber-100);
   --color-portal: var(--violet-300);
+  --color-portal-dark: var(--violet-500);
   --color-danger: var(--ember-400);
 
-  /* 3. Type */
-  --font-body: system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-size-small: 14px;
-  --font-size-body: 16px;
-  --font-size-heading: 18px;
-  --font-size-title: 28px;
+  /* 3. Type: two self-hosted pixel fonts (loaded in src/main.js). */
+  --font-display: 'Press Start 2P', ui-monospace, monospace; /* titles: a blocky arcade font */
+  --font-body: 'Pixelify Sans', system-ui, sans-serif; /* everything else: a pixel font that reads easily */
+  --font-formula: ui-monospace, Menlo, Consolas, monospace; /* the heuristic formulas: Pixelify's | looks like l */
+  /* Press Start 2P is drawn on an 8px grid, so its sizes stay multiples of 8 to keep every pixel crisp. */
+  --font-size-heading: 16px;
+  --font-size-title: 32px;
+  /* Pixelify Sans sizes: large enough to read from the back of a classroom. */
+  --font-size-small: 20px;
+  --font-size-body: 24px;
   --font-weight-normal: 400;
-  --font-weight-bold: 600;
+  --font-weight-bold: 700;
+  --line-height-display: 1.5;
 
   /* 4. Spacing: steps of 4px */
   --space-1: 4px;
@@ -64,10 +84,15 @@
   --space-4: 16px;
   --space-5: 20px;
   --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
 
-  /* 5. Shape */
-  --border-width: 1px;
-  --radius-control: 8px;
-  --radius-panel: 12px;
-  --page-max-width: 1200px;
+  /* 5. Shape: chunky pixel frames instead of rounded corners */
+  --pixel: 4px; /* one "pixel" of the page frames: outline and bevel thickness, button press depth */
+  --shadow-depth: 8px; /* how far panels and buttons stand off the sky */
+  --text-outline: 2px; /* dark edge round text that sits on the starry sky, so stars don't run into the letters */
+  --portal-light-size: 12px; /* the portal's on/off light */
+  --portal-state-width: 6ch; /* fits "Closed", so the controls panel and the maps keep their width when it opens */
+  --views-min-width: 640px; /* narrower than this, the controls move above the maps */
+  --page-max-width: 1920px; /* wide enough for a projector; stops the maps outgrowing the screen height on ultrawides */
 }

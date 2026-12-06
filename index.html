@@ -7,37 +7,38 @@
     <link rel="icon" href="data:," />
   </head>
   <body>
+    <canvas id="backdrop" aria-hidden="true"></canvas>
+
     <header>
       <h1>A* treasure hunt</h1>
-      <p class="subtitle">Same map, two heuristics. Which one finds the cheapest route?</p>
+      <p class="subtitle">Same map, two heuristics.</p>
     </header>
 
-    <div class="controls">
-      <button id="portal-toggle" type="button" aria-pressed="false">
-        Portal: <strong id="portal-state">Closed</strong>
-      </button>
-      <button id="compare" type="button" class="primary">Compare routes</button>
-      <span class="map-name" id="map-name"></span>
+    <div class="layout">
+      <aside class="panel controls" aria-label="Controls">
+        <button id="portal-toggle" type="button" aria-pressed="false">
+          Portal: <strong id="portal-state">Closed</strong>
+        </button>
+        <button id="compare" type="button" class="primary">Compare routes</button>
+      </aside>
+
+      <main class="views">
+        <section class="panel view">
+          <h2>Zero heuristic <span class="hint">h = 0</span></h2>
+          <canvas id="view-zero" aria-label="Map searched with the Zero heuristic"></canvas>
+          <p class="result" id="result-zero">Press Compare routes.</p>
+        </section>
+        <section class="panel view">
+          <h2>Manhattan heuristic <span class="hint">h = |dx| + |dy|</span></h2>
+          <canvas id="view-manhattan" aria-label="Map searched with the Manhattan heuristic"></canvas>
+          <p class="result" id="result-manhattan">Press Compare routes.</p>
+        </section>
+      </main>
     </div>
 
-    <main class="views">
-      <section class="view">
-        <h2>Zero heuristic <span class="hint">h = 0</span></h2>
-        <div class="stage"><canvas id="view-zero" aria-label="Map searched with the Zero heuristic"></canvas></div>
-        <p class="result" id="result-zero">Press Compare routes.</p>
-      </section>
-      <section class="view">
-        <h2>Manhattan heuristic <span class="hint">h = |dx| + |dy|</span></h2>
-        <div class="stage">
-          <canvas id="view-manhattan" aria-label="Map searched with the Manhattan heuristic"></canvas>
-        </div>
-        <p class="result" id="result-manhattan">Press Compare routes.</p>
-      </section>
-    </main>
+    <pre id="error" role="alert"></pre>
 
     <footer>CS 5800, Fall 2026.</footer>
-
-    <pre id="error" role="alert"></pre>
     <script>
       // Show startup errors on the page instead of a blank screen.
       addEventListener('error', (e) => {

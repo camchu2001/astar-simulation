@@ -35,3 +35,4 @@ GitHub Actions runs lint, the format check, the tests and the build on every pus
 ## Credits
 
 - AI tools: Claude Code
+- Fonts: Press Start 2P and Pixelify Sans (SIL Open Font License), bundled through Fontsource
