@@ -1,6 +1,6 @@
 # astar-simulation
 
-Class: CS 5800/3000 Fall 2026
+Class: CS 5800/3000 Fall 2026\
 Project: A* algorithm simulation
 
 - A browser demo: an explorer uses A* to reach a treasure while spending as little energy as possible.
