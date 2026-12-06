@@ -1,7 +1,7 @@
 # astar-simulation
 
-Class: CS 5800/3000 Fall 2026
-Project: A* algorithm simulation 
+Class: CS 5800/3000 Fall 2026\
+Project: A* algorithm simulation
 
 - A browser demo: an explorer uses A* to reach a treasure while spending as little energy as possible.
 - Two views show the same map searched with two heuristics, **Zero** and **Manhattan**, so you can compare their routes and energy.
