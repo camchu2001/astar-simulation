@@ -1,0 +1,73 @@
+/*
+ * The design system: every colour, font, size and spacing step in the app is defined here and nowhere else.
+ * Colours are a "night and lantern" palette taken from Pixelcore's sample art: night blues, lantern amber, storm
+ * violet, island teal, terracotta.
+ *
+ * The palette swatches are named by colour family and shade (100 light, 950 dark); the pixel art (src/view.js) paints
+ * with them. Everything after the palette is what the page styles (src/style.css) use, named for its job.
+ */
+:root {
+  /* 1. Palette */
+  --night-950: #0b0c1e; /* night sky */
+  --night-900: #12142e;
+  --night-800: #1b1f45;
+  --night-700: #2d3470;
+  --moon-100: #eef0ff;
+  --storm-300: #9aa3d4; /* storm clouds */
+  --amber-100: #ffe9a8; /* lantern light */
+  --amber-300: #ffc94a;
+  --amber-400: #ffb347;
+  --ember-400: #ff7b6b;
+  --violet-100: #f4eeff; /* lightning */
+  --violet-300: #c3a6ff;
+  --violet-500: #7a5cff;
+  --violet-900: #1e1440;
+  --cliff-300: #c0c5f5; /* lighthouse rocks: the walls */
+  --cliff-400: #8e94d6;
+  --cliff-600: #5b609f;
+  --cliff-800: #262950;
+  --pond-500: #326572; /* island pond stones: the floor */
+  --pond-600: #25505a;
+  --pond-700: #1d424b;
+  --clay-300: #e39a55; /* the snail's shell: rocks, chest, hat */
+  --clay-400: #c8693c;
+  --clay-600: #8c4a2e;
+  --clay-900: #3a1e1a;
+  --sakura-300: #ff9cc8; /* cherry blossom: explored tiles */
+  --peach-200: #f2c8a0;
+  --sea-800: #29395c;
+
+  /* 2. Page colours */
+  --color-bg: var(--night-900);
+  --color-panel: var(--night-800);
+  --color-line: var(--night-700);
+  --color-text: var(--moon-100);
+  --color-muted: var(--storm-300);
+  --color-accent: var(--amber-400);
+  --color-on-accent: var(--night-950);
+  --color-portal: var(--violet-300);
+  --color-danger: var(--ember-400);
+
+  /* 3. Type */
+  --font-body: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-size-small: 14px;
+  --font-size-body: 16px;
+  --font-size-heading: 18px;
+  --font-size-title: 28px;
+  --font-weight-normal: 400;
+  --font-weight-bold: 600;
+
+  /* 4. Spacing: steps of 4px */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+
+  /* 5. Shape */
+  --border-width: 1px;
+  --radius-control: 8px;
+  --radius-panel: 12px;
+  --page-max-width: 1200px;
+}
