@@ -1,9 +1,11 @@
 // Paints the night landscape behind the page, in the same pixel-art style as the maps: a dithered sky, stars, a
 // lantern-coloured moon, a snowy mountain range, hills and a pine forest with fireflies. A few stars and fireflies
-// twinkle.
+// twinkle. The mountain peaks rise just above the map panels, so the range shows between the title and the maps
+// instead of hiding behind them.
 //
 // Like the maps, the canvas is drawn small (one art pixel per ART_PX page pixels) and enlarged by CSS with smoothing
-// off. It's redrawn when the window's width or tallest height changes, so the scene always fills the screen.
+// off. It's redrawn when the window's width or tallest height changes, or the maps move, so the scene always fills
+// the screen and the mountains stay just above the maps.
 import { hash, swatch } from './art.js';
 
 /** Page pixels per art pixel. */
@@ -14,6 +16,9 @@ const TWINKLE_MS = 300;
 
 /** Below this width in art pixels (720 page pixels) the centred title reaches the top-right corner. */
 const NARROW_W = 180;
+
+/** How far the mountain peaks rise above the top of the map panels, in art pixels. */
+const PEAK_RISE = { min: 6, max: 28 };
 
 // What each part of the scene is painted with, picked from the palette.
 const C = {
@@ -50,14 +55,16 @@ const BAYER = [
 /**
  * Fill `canvas` (fixed behind the page) with the night scene and keep it sized to the window.
  * @param {HTMLCanvasElement} canvas
+ * @param {HTMLElement} panels  the map panels; the mountain peaks rise just above them
  */
-export function paintBackdrop(canvas) {
+export function paintBackdrop(canvas, panels) {
   // willReadFrequently: each twinkler saves the pixels under it (getImageData), which is quicker on this setting.
   const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d', { willReadFrequently: true }));
   /** @type {Twinkler[]} */
   let twinklers = [];
   let drawnW = 0,
-    drawnH = 0;
+    drawnH = 0,
+    drawnPanelsTop = 0;
 
   const draw = () => {
     // Sized to the window's tallest height (src/style.css sets it as the canvas's min-height): on a phone that's with
@@ -65,13 +72,15 @@ export function paintBackdrop(canvas) {
     const tallest = Math.max(innerHeight, parseFloat(getComputedStyle(canvas).minHeight) || 0);
     const w = Math.ceil(innerWidth / ART_PX),
       h = Math.ceil(tallest / ART_PX);
-    if (w === drawnW && h === drawnH) return;
-    [drawnW, drawnH] = [w, h];
+    // Where the panels start, measured from the top of the page (the backdrop doesn't scroll with it).
+    const panelsTop = Math.round((panels.getBoundingClientRect().top + scrollY) / ART_PX);
+    if (w === drawnW && h === drawnH && panelsTop === drawnPanelsTop) return;
+    [drawnW, drawnH, drawnPanelsTop] = [w, h, panelsTop];
     canvas.width = w;
     canvas.height = h;
     canvas.style.width = `${w * ART_PX}px`;
     canvas.style.height = `${h * ART_PX}px`;
-    twinklers = drawScene(ctx, w, h);
+    twinklers = drawScene(ctx, w, h, panelsTop);
   };
   let pending = false;
   addEventListener('resize', () => {
@@ -83,6 +92,7 @@ export function paintBackdrop(canvas) {
     });
   });
   draw();
+  document.fonts.ready.then(draw); // the pixel fonts can change the title's height, and so where the panels start
 
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   setInterval(() => {
@@ -101,9 +111,10 @@ export function paintBackdrop(canvas) {
  * @param {CanvasRenderingContext2D} ctx
  * @param {number} w  width in art pixels
  * @param {number} h  height in art pixels
+ * @param {number} panelsTop  the art row where the map panels start
  * @returns {Twinkler[]}
  */
-function drawScene(ctx, w, h) {
+function drawScene(ctx, w, h, panelsTop) {
   const stops = SKY_STOPS.map((f) => Math.round(f * h));
   // The moon sits in the top-right corner, beside the centred title and above the panels. On a narrow screen the
   // title reaches the corner, so the moon shrinks into the space above it.
@@ -114,7 +125,7 @@ function drawScene(ctx, w, h) {
   drawSky(ctx, w, h, stops);
   drawMoon(ctx, moon);
   const twinklingStars = drawStars(ctx, w, stops[3], moon);
-  const ridge = drawMountains(ctx, w, h);
+  const ridge = drawMountains(ctx, w, h, panelsTop);
   drawHills(ctx, w, h);
   const ground = drawForest(ctx, w, h);
 
@@ -247,17 +258,18 @@ function drawFirefly(ctx, x, y) {
 }
 
 /**
- * Mountains: sharp peaks with snow caps, lit on the side facing the moon (the right).
+ * Mountains: sharp peaks with snow caps, lit on the side facing the moon (the right). The peaks rise a little above
+ * `panelsTop`, the art row where the map panels start, so the range shows above the maps.
  * Each column takes the highest of the nearby peaks, so neighbouring peaks overlap into one range.
  * @returns {number[]} the top row of the mountains in each column
  */
-function drawMountains(ctx, w, h) {
+function drawMountains(ctx, w, h, panelsTop) {
   const SPACING = 44;
   const peaks = [];
   for (let k = -2; k <= Math.ceil(w / SPACING) + 2; k++) {
     peaks.push({
       x: k * SPACING + (hash(k, 5, 0) % SPACING),
-      top: Math.round(h * 0.6) + (hash(k, 6, 0) % Math.max(1, Math.round(h * 0.16))),
+      top: panelsTop - PEAK_RISE.min - (hash(k, 6, 0) % (PEAK_RISE.max - PEAK_RISE.min)),
       slope: 0.7 + (hash(k, 7, 0) % 4) * 0.15,
     });
   }

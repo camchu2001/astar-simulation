@@ -39,7 +39,6 @@ button {
 }
 
 /* Text straight on the sky gets a hard dark outline, like game text, so the stars don't run into it. */
-.subtitle,
 footer {
   --outline: calc(-1 * var(--text-outline));
   text-shadow:
@@ -65,20 +64,16 @@ h1 {
     var(--pixel) var(--pixel) 0 var(--color-title-shadow),
     calc(2 * var(--pixel)) calc(2 * var(--pixel)) 0 var(--color-shadow);
 }
-.subtitle {
-  margin: var(--space-3) 0 0;
-  color: var(--color-muted);
-}
 
-/* The controls panel on the left, the two views on the right; the views wrap below the controls on a narrow screen. */
+/* The portal toggle centred on top, the two maps side by side below it. */
 .layout {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-6);
-  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-8);
+  width: var(--page-width);
   max-width: var(--page-max-width);
-  margin: var(--space-10) auto 0;
+  margin: var(--space-8) auto 0;
 }
 
 /* A game window: a raised panel with a pixel frame and a drop shadow. */
@@ -91,12 +86,6 @@ h1 {
     var(--frame),
     0 calc(var(--pixel) + var(--shadow-depth)) 0 0 var(--color-shadow);
 }
-.controls {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-}
-
 button {
   --face: var(--color-button);
   --face-hover: var(--color-button-hover);
@@ -144,12 +133,20 @@ button.primary {
 }
 
 /*
- * The portal's light: dark when closed, glowing violet when open. Left-aligned so it stays put when the word
- * changes.
+ * The pixel-art symbols (▶ Play, ↺ Reset): a 7×7 grid in the colour of the text round them, with sharp edges. The
+ * same size in the buttons and in the readout's text.
  */
-#portal-toggle {
-  justify-content: flex-start;
+.symbols {
+  display: none; /* only holds the drawings that each .icon shows */
 }
+.icon {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  fill: currentColor;
+  shape-rendering: crispEdges;
+}
+
+/* The portal's light: dark when closed, glowing violet when open. */
 #portal-toggle::before {
   content: '';
   width: var(--portal-light-size);
@@ -160,6 +157,16 @@ button.primary {
   background: var(--color-portal);
   box-shadow: 0 0 0 var(--pixel) var(--color-portal-dark);
 }
+/* Open: the button stays pressed in, and the word "Open" turns lantern yellow. */
+#portal-toggle[aria-pressed='true'] {
+  translate: 0 var(--pixel);
+  box-shadow:
+    inset 0 var(--pixel) 0 0 var(--bevel-dark),
+    var(--frame);
+}
+#portal-toggle[aria-pressed='true'] #portal-state {
+  color: var(--color-portal-open);
+}
 #portal-state {
   min-width: var(--portal-state-width);
   text-align: left;
@@ -167,15 +174,14 @@ button.primary {
 
 /* The two views */
 .views {
-  flex: 1 1 var(--views-min-width);
-  min-width: 0; /* lets the views shrink below their map width */
+  width: 100%;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-6);
+  gap: var(--views-gap);
 }
 
 .view {
-  /* Heading, map and readout share rows across both views, so the maps line up even when one heading wraps. */
+  /* Heading, map and controls share rows across both views, so the maps line up even when one heading wraps. */
   display: grid;
   grid-row: span 3;
   grid-template-rows: subgrid;
@@ -214,11 +220,21 @@ button.primary {
   box-shadow: 0 0 0 var(--pixel) var(--color-inset);
 }
 
-/* The energy readout under each map */
+/* Under each map: Play and Reset, then the energy readout in the rest of the row (or below them if it can't fit). */
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-self: start; /* keeps its own height when the other map's readout wraps onto a second line */
+  gap: var(--space-5);
+  margin-top: var(--space-2); /* with the row gap: clears the map's dark rim and the buttons' frames */
+}
 .result {
-  margin: var(--space-1) 0 0; /* with the row gap: clears the map's dark rim */
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2); /* between "Press" and the ▶ */
+  margin: 0;
   padding: var(--space-2) var(--space-3);
-  min-height: 1lh; /* keeps one line of room, so the page doesn't jump when a result appears */
   color: var(--color-result);
   background: var(--color-inset);
 }

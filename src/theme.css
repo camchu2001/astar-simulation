@@ -30,8 +30,11 @@
   --pond-500: #326572; /* island pond stones: the floor */
   --pond-600: #25505a;
   --pond-700: #1d424b;
-  --clay-300: #e39a55; /* the snail's shell: rocks, chest, hat */
-  --clay-400: #c8693c;
+  --stone-300: #a39a8f; /* weathered grey stone: the rocks */
+  --stone-400: #7a7169;
+  --stone-600: #514a45;
+  --stone-900: #1c1918;
+  --clay-400: #c8693c; /* the snail's shell: chest, hat */
   --clay-600: #8c4a2e;
   --clay-900: #3a1e1a;
   --sakura-300: #ff9cc8; /* cherry blossom: explored tiles */
@@ -61,6 +64,7 @@
   --color-result: var(--amber-100);
   --color-portal: var(--violet-300);
   --color-portal-dark: var(--violet-500);
+  --color-portal-open: var(--amber-300); /* the portal button's word "Open" while the portal is open */
   --color-danger: var(--ember-400);
 
   /* 3. Type: two self-hosted pixel fonts (loaded in src/main.js). */
@@ -92,7 +96,17 @@
   --shadow-depth: 8px; /* how far panels and buttons stand off the sky */
   --text-outline: 2px; /* dark edge round text that sits on the starry sky, so stars don't run into the letters */
   --portal-light-size: 12px; /* the portal's on/off light */
-  --portal-state-width: 6ch; /* fits "Closed", so the controls panel and the maps keep their width when it opens */
-  --views-min-width: 640px; /* narrower than this, the controls move above the maps */
-  --page-max-width: 1920px; /* wide enough for a projector; stops the maps outgrowing the screen height on ultrawides */
+  --icon-size: 21px; /* the ▶ and ↺ symbols, in the buttons and the readout: 7 squares of 3px, as tall as the letters */
+  --portal-state-width: 6ch; /* fits "Closed", so the portal button keeps its width when it opens */
+  --page-width: 90%; /* the maps' share of the window's width, so the night sky shows on both sides */
+  --page-max-width: 1600px; /* keeps the maps from covering most of the sky on a big screen */
+  --views-gap: var(--space-10); /* between the two maps */
+}
+
+/* Phones and narrow windows: the maps take the full width and sit closer, so their headings fit inside the panels. */
+@media (max-width: 720px) {
+  :root {
+    --page-width: 100%;
+    --views-gap: var(--space-6);
+  }
 }

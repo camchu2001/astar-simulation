@@ -8,6 +8,7 @@
 //   T  treasure        (counts as floor)
 //   P  portal entrance (counts as floor)
 //   X  portal exit     (counts as floor)
+//   F  torch           (counts as wall: only decoration, hung on the wall's front face, so the tile below must be open)
 
 export const FLOOR = 'floor';
 export const ROCK = 'rock';
@@ -19,7 +20,7 @@ export const ENTER_COST = { [FLOOR]: 1, [ROCK]: 4 };
 /** Energy for the one-way jump from the portal entrance to the exit (only when the portal is open). */
 export const PORTAL_JUMP_COST = 1;
 
-const KIND_OF = { '.': FLOOR, R: ROCK, '#': WALL, S: FLOOR, T: FLOOR, P: FLOOR, X: FLOOR };
+const KIND_OF = { '.': FLOOR, R: ROCK, '#': WALL, S: FLOOR, T: FLOOR, P: FLOOR, X: FLOOR, F: WALL };
 
 /**
  * @typedef {{ x: number, y: number }} Tile
@@ -31,12 +32,13 @@ const KIND_OF = { '.': FLOOR, R: ROCK, '#': WALL, S: FLOOR, T: FLOOR, P: FLOOR, 
  *   start: Tile,
  *   treasure: Tile,
  *   portal: { entrance: Tile, exit: Tile },
+ *   torches: Tile[],
  * }} GameMap
  */
 
 /**
  * Turn rows of characters into a map. Throws if a row has the wrong length, a character is unknown,
- * or S, T, P or X is missing or appears twice.
+ * S, T, P or X is missing or appears twice, or a torch has no open tile below it.
  * @param {string} name
  * @param {string[]} rows
  * @returns {GameMap}
@@ -45,16 +47,24 @@ export function parseMap(name, rows) {
   const width = rows[0].length;
   /** @type {Record<string, Tile[]>} */
   const marks = { S: [], T: [], P: [], X: [] };
+  /** @type {Tile[]} */
+  const torches = [];
   const kinds = rows.map((row, y) => {
     if (row.length !== width) throw new Error(`${name}: row ${y} has ${row.length} tiles, expected ${width}`);
     return [...row].map((ch, x) => {
       if (!(ch in KIND_OF)) throw new Error(`${name}: unknown tile "${ch}" at ${x},${y}`);
       if (ch in marks) marks[ch].push({ x, y });
+      if (ch === 'F') torches.push({ x, y });
       return KIND_OF[ch];
     });
   });
   for (const [ch, positions] of Object.entries(marks)) {
     if (positions.length !== 1) throw new Error(`${name}: expected exactly one "${ch}", found ${positions.length}`);
+  }
+  for (const { x, y } of torches) {
+    if (y + 1 === kinds.length || kinds[y + 1][x] === WALL) {
+      throw new Error(`${name}: the torch at ${x},${y} needs an open tile below it to hang over`);
+    }
   }
   return {
     name,
@@ -64,6 +74,7 @@ export function parseMap(name, rows) {
     start: marks.S[0],
     treasure: marks.T[0],
     portal: { entrance: marks.P[0], exit: marks.X[0] },
+    torches,
   };
 }
 
@@ -82,7 +93,7 @@ export const HALLWAY = parseMap('Hallway test', [
 // never tries the jump; Zero tries it and finds the cheaper route.
 // prettier-ignore
 export const FINAL_MAP = parseMap('Final map', [
-  '################',
+  '###F####F###F###',
   '#P..#..........#',
   '#...#.##.#.###.#',
   '#.....#..#...#.#',
@@ -90,7 +101,7 @@ export const FINAL_MAP = parseMap('Final map', [
   '#.S...R.....R.T#',
   '#.#.#.R.R#.R.#.#',
   '#.....#..#...#.#',
-  '#...#.##.#.###.#',
+  '#...#.#F.#.#F#.#',
   '#..............#',
   '################',
 ]);

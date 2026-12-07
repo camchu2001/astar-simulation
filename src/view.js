@@ -3,10 +3,19 @@
 // How the pixel look works: the canvas is drawn at a tiny size (16 art pixels per tile), then CSS enlarges it to fill
 // its column with smoothing off (image-rendering: pixelated), so every art pixel becomes a crisp square.
 import { ROCK, WALL } from './map.js';
-import { hash, swatch } from './art.js';
+import { hash, sprite, swatch } from './art.js';
 
 /** Size of one map tile in art pixels. */
 const TILE = 16;
+
+// The portal's and the torches' animation. Pixel art steps rather than glides, so it's redrawn only every FRAME_MS.
+const PORTAL_MS = 600; // how long the portal takes to open or close
+const FRAME_MS = 80; // one animation step
+const SPIN_MS = 1600; // one full turn of the sparks round an open portal
+const PULSE_MS = 200; // one step of the portal's light growing and shrinking
+const FLICKER_MS = 160; // how long a torch's flame keeps one shape
+
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 // What each part of the picture is painted with, picked from the palette.
 const C = {
@@ -17,22 +26,35 @@ const C = {
   wallMortar: swatch('cliff-600'),
   wallFace: swatch('cliff-800'),
   wallEdge: swatch('cliff-300'),
-  rockLight: swatch('clay-300'),
-  rock: swatch('clay-400'),
-  rockDark: swatch('clay-600'),
-  rockLine: swatch('clay-900'),
+  rockLight: swatch('stone-300'),
+  rock: swatch('stone-400'),
+  rockDark: swatch('stone-600'),
+  rockLine: swatch('stone-900'),
   shadow: swatch('night-950'),
   start: swatch('moon-100'),
   wood: swatch('clay-600'),
   woodDark: swatch('clay-900'),
   gold: swatch('amber-300'),
   goldLight: swatch('amber-100'),
+  goldDark: swatch('amber-400'),
   goldGlow: swatch('amber-400'),
+  torchIron: swatch('stone-400'),
+  flameOuter: swatch('ember-400'),
+  flame: swatch('amber-400'),
+  flameInner: swatch('amber-300'),
+  flameCore: swatch('amber-100'),
+  torchLight: swatch('amber-400'),
+  portalStone: swatch('cliff-600'),
+  portalStoneLight: swatch('cliff-400'),
+  portalStoneEdge: swatch('cliff-800'),
+  portalSealed: swatch('violet-900'),
+  portalSealedCore: swatch('violet-500'),
   portalOuter: swatch('violet-500'),
   portalInner: swatch('violet-300'),
   portalCore: swatch('violet-100'),
   portalHole: swatch('violet-900'),
   portalGlow: swatch('violet-300'),
+  portalSpark: swatch('violet-100'),
   explored: swatch('sakura-300'),
   route: swatch('amber-100'),
   hat: swatch('clay-400'),
@@ -42,11 +64,21 @@ const C = {
   legs: swatch('sea-800'),
 };
 
-// How see-through the overlays are drawn (1 = solid): shadows, glows, and the explored-tile squares.
-const ALPHA = { shadow: 0.35, glow: 0.2, explored: 0.6 };
+// How see-through the overlays are drawn (1 = solid): shadows, glows, the open portal's and the torches' light (bright
+// near it, faint further out), and the explored-tile squares.
+const ALPHA = {
+  shadow: 0.35,
+  glow: 0.2,
+  portalLight: 0.3,
+  portalLightFar: 0.15,
+  torchLight: 0.18,
+  torchLightFar: 0.08,
+  explored: 0.6,
+};
 
-// Small sprites, one character per art pixel ('.' = see-through). The letters map to palette colours.
-const EXPLORER = {
+// Small sprites, one character per art pixel ('.' = see-through). The letters map to palette colours. The explorer is
+// also the page's tab icon (src/favicon.js).
+export const EXPLORER = {
   // prettier-ignore
   rows: [
     '...hh...',
@@ -63,56 +95,159 @@ const EXPLORER = {
   ],
   colors: { h: C.hat, f: C.skin, k: C.eye, s: C.shirt, l: C.legs },
 };
+// The treasure: an open chest, lid tipped back, heaped with gold.
 const CHEST = {
   // prettier-ignore
   rows: [
-    '.oooooooo.',
-    'owwwwwwwwo',
-    'owwwwwwwwo',
-    'oggggygggo',
-    'owwwwwwwwo',
-    'owwwwwwwwo',
-    '.oooooooo.',
+    '..oooooooo..',
+    '.owwwwwwwwo.',
+    '.oooooyoooo.',
+    '.ooyggaggoo.',
+    'oaggyggaggyo',
+    'oooooooooooo',
+    'owwwwwwwwwwo',
+    'oggggyyggggo',
+    'owwwwaawwwwo',
+    'owwwwwwwwwwo',
+    '.oooooooooo.',
   ],
-  colors: { o: C.woodDark, w: C.wood, g: C.gold, y: C.goldLight },
+  colors: { o: C.woodDark, w: C.wood, g: C.gold, y: C.goldLight, a: C.goldDark },
+};
+
+// A torch on a wall: one of three flame shapes, picked afresh every FLICKER_MS, over a wooden handle in an iron cup.
+const TORCH_COLORS = { r: C.flameOuter, a: C.flame, g: C.flameInner, y: C.flameCore, w: C.wood, k: C.torchIron };
+// prettier-ignore
+const TORCH_FLAMES = [
+  ['...r...', '..rar..', '..rgr..', '.ragar.', '.rgygr.', '.rgygr.', '..ryr..'],
+  ['..r....', '..ra...', '..rgr..', '.ragar.', '.rgygr.', '.rgygr.', '..ryr..'],
+  ['.......', '...rr..', '..rar..', '.ragar.', '.rgygr.', '.rgygr.', '..ryr..'],
+].map((flame) => ({ rows: flame, colors: TORCH_COLORS }));
+const TORCH_HANDLE = {
+  // prettier-ignore
+  rows: [
+    '.kkkkk.',
+    '..kwk..',
+    '...w...',
+    '..kkk..',
+    '...k...',
+  ],
+  colors: TORCH_COLORS,
 };
 
 /**
  * @typedef {import('./map.js').GameMap} GameMap
  * @typedef {import('./map.js').Tile} Tile
  * @typedef {import('./astar.js').RouteFound | import('./astar.js').RouteUnreachable} SearchResult
+ * @typedef {{ openness: number, spin: number, pulse: number }} PortalLook
+ *   openness: 0 closed, 1 open, in between while it opens or closes. spin: the sparks' angle in radians. pulse: 0, 1
+ *   or 2, how far the open portal's light reaches this frame.
  */
 
 /**
  * Draw `map` into `canvas`. CSS stretches the canvas to its column's width (src/style.css).
  * @param {HTMLCanvasElement} canvas
  * @param {GameMap} map
- * @returns {{ show(result: SearchResult | null): void }}
+ * @returns {{ show(result: SearchResult | null): void, setPortal(open: boolean): void }}
  */
 export function createGridView(canvas, map) {
   canvas.width = map.width * TILE;
   canvas.height = map.height * TILE;
   const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
+  // The terrain and the search result only change with a new result, so they're drawn once onto this hidden canvas;
+  // each animation frame copies it and draws the portals and the pieces on top.
+  const ground = document.createElement('canvas');
+  ground.width = canvas.width;
+  ground.height = canvas.height;
+  const groundCtx = /** @type {CanvasRenderingContext2D} */ (ground.getContext('2d'));
 
   /** @type {SearchResult | null} */
   let result = null;
-  const draw = () => drawScene(ctx, map, result);
-  draw();
+  // The portal opens and closes over PORTAL_MS, starting from however open it was when the toggle was pressed.
+  let portalOpen = false;
+  let openedFrom = 0;
+  let changedAt = 0;
+  let animating = false;
+  let lastFrame = -1;
+
+  /** How open the portal is at time `now`: 0 closed, 1 open. */
+  const opennessAt = (now) => {
+    const target = portalOpen ? 1 : 0;
+    const progress = Math.max(0, (now - changedAt) / PORTAL_MS); // a frame's time can be a moment before the click
+    if (reducedMotion.matches || progress >= 1) return target;
+    return openedFrom + (target - openedFrom) * (1 - (1 - progress) ** 2); // fast at first, slowing as it settles
+  };
+
+  const drawFrame = (now) => {
+    const frame = Math.floor(now / FRAME_MS);
+    const still = reducedMotion.matches;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(ground, 0, 0);
+    drawPieces(
+      ctx,
+      map,
+      {
+        openness: opennessAt(now),
+        spin: still ? 0 : ((frame * FRAME_MS) / SPIN_MS) * 2 * Math.PI,
+        pulse: still ? 0 : [0, 1, 2, 1][Math.floor(now / PULSE_MS) % 4],
+      },
+      still ? 0 : Math.floor(now / FLICKER_MS),
+    );
+  };
+
+  // Runs while the portal is opening or closing, while it's open (its sparks turn) and while the map has torches (their
+  // flames flicker). With reduced motion on, it draws once and stops.
+  const tick = (now) => {
+    const frame = Math.floor(now / FRAME_MS);
+    if (frame !== lastFrame) {
+      lastFrame = frame;
+      drawFrame(now);
+    }
+    const settling = opennessAt(now) !== (portalOpen ? 1 : 0);
+    const flickering = !reducedMotion.matches && (portalOpen || map.torches.length > 0);
+    if (settling || flickering) {
+      requestAnimationFrame(tick);
+    } else {
+      animating = false;
+      drawFrame(now); // the settled look, in case it settled between two steps
+    }
+  };
+
+  /** Start the animation loop, unless it's already running. */
+  const animate = () => {
+    if (animating) return;
+    animating = true;
+    lastFrame = -1;
+    requestAnimationFrame(tick);
+  };
+
+  drawGround(groundCtx, map, result);
+  drawFrame(performance.now());
+  animate();
 
   return {
     show(next) {
       result = next;
-      draw();
+      drawGround(groundCtx, map, result);
+      drawFrame(performance.now());
+    },
+    setPortal(open) {
+      if (open === portalOpen) return;
+      const now = performance.now();
+      openedFrom = opennessAt(now);
+      portalOpen = open;
+      changedAt = now;
+      animate();
     },
   };
 }
 
 /**
+ * The parts that don't move with a new result: terrain, then the explored tiles and the route.
  * @param {CanvasRenderingContext2D} ctx
  * @param {GameMap} map
  * @param {SearchResult | null} result
  */
-function drawScene(ctx, map, result) {
+function drawGround(ctx, map, result) {
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
 
   // 1. Terrain.
@@ -136,18 +271,28 @@ function drawScene(ctx, map, result) {
     ctx.globalAlpha = 1;
     if (result.found) drawRoute(ctx, result.route);
   }
+}
 
-  // 3. Start, portal ends, treasure, explorer.
+/**
+ * The torches, the start, the two portal ends, the treasure and the explorer, drawn over the ground every frame.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {GameMap} map
+ * @param {PortalLook} portalLook
+ * @param {number} flicker  counts up every FLICKER_MS; each torch picks its flame shape from it.
+ */
+function drawPieces(ctx, map, portalLook, flicker) {
   const { start, treasure, portal } = map;
+  for (const t of map.torches) drawTorch(ctx, t, flicker);
   ctx.fillStyle = C.start;
   ring(ctx, start, 6, 7.5);
-  drawPortal(ctx, portal.entrance, C.portalCore); // entrance: bright core
-  drawPortal(ctx, portal.exit, C.portalHole); // exit: dark core
+  // The entrance has a bright core (a faint dot while sealed); the exit a dark one, and its sparks turn the other way.
+  drawPortal(ctx, portal.entrance, portalLook, { core: C.portalCore, sealedCore: C.portalSealedCore, turn: 1 });
+  drawPortal(ctx, portal.exit, portalLook, { core: C.portalHole, sealedCore: C.portalSealed, turn: -1 });
   ctx.fillStyle = C.goldGlow;
   ctx.globalAlpha = ALPHA.glow;
   ring(ctx, treasure, 0, 7.5);
   ctx.globalAlpha = 1;
-  sprite(ctx, CHEST, treasure.x * TILE + 3, treasure.y * TILE + 5);
+  sprite(ctx, CHEST, treasure.x * TILE + 2, treasure.y * TILE + 3);
   ctx.fillStyle = C.shadow;
   ctx.globalAlpha = ALPHA.shadow;
   ctx.fillRect(start.x * TILE + 5, start.y * TILE + 13, 6, 1);
@@ -167,7 +312,7 @@ function drawFloor(ctx, x, y) {
   for (let i = 0; i < 6; i++) {
     const h = hash(x, y, i);
     ctx.fillStyle = h & 1 ? C.floorDark : C.floorLight;
-    ctx.fillRect(px + 1 + ((h >> 1) % 13), py + 1 + ((h >> 5) % 13), 2, 1);
+    ctx.fillRect(px + 1 + ((h >>> 1) % 13), py + 1 + ((h >>> 5) % 13), 2, 1);
   }
 }
 
@@ -215,18 +360,98 @@ function drawRock(ctx, x, y) {
   }
 }
 
-/** Portal end: a purple ring with a glow; the core colour tells the entrance from the exit. */
-function drawPortal(ctx, t, core) {
-  ctx.fillStyle = C.portalGlow;
-  ctx.globalAlpha = ALPHA.glow;
-  ring(ctx, t, 0, 8);
+/**
+ * Torch: hung on the front face of wall tile `t`. Its light brightens the bricks round it and the floor in front of it
+ * (the tile below, which parseMap checks is open). Every `flicker` step each torch picks a flame shape and a light size
+ * of its own, so they don't flicker in time.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {Tile} t
+ * @param {number} flicker
+ */
+function drawTorch(ctx, t, flicker) {
+  const h = hash(t.x, t.y, flicker);
+  const cx = t.x * TILE + 7.5,
+    cy = (t.y + 1) * TILE - 4.5; // where the torch meets the wall's front face
+  const reach = 7 + (h & 1);
+  ctx.globalCompositeOperation = 'lighter'; // light adds to what's under it, so the tiles brighten instead of tinting
+  ctx.fillStyle = C.torchLight;
+  ctx.globalAlpha = ALPHA.torchLight;
+  ringAround(ctx, cx, cy, 0, reach);
+  ctx.globalAlpha = ALPHA.torchLightFar;
+  ringAround(ctx, cx, cy, reach, reach + 5);
   ctx.globalAlpha = 1;
-  ctx.fillStyle = C.portalOuter;
-  ring(ctx, t, 4.5, 6.5);
-  ctx.fillStyle = C.portalInner;
-  ring(ctx, t, 2.5, 4.5);
-  ctx.fillStyle = core;
-  ring(ctx, t, 0, 2.5);
+  ctx.globalCompositeOperation = 'source-over';
+  const px = t.x * TILE + 4,
+    py = t.y * TILE + 2;
+  sprite(ctx, TORCH_FLAMES[(h >>> 1) % TORCH_FLAMES.length], px, py);
+  sprite(ctx, TORCH_HANDLE, px, py + 7); // the iron bracket lands on the wall's dark front face
+}
+
+/**
+ * Portal end: a stone ring. Closed, its middle is dark and sealed. Open, a violet swirl fills it, sparks circle it
+ * and its light spills onto the tiles round it. While it opens the swirl grows out from the middle; while it closes
+ * it shrinks back.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {Tile} t
+ * @param {PortalLook} look
+ * @param {{ core: string, sealedCore: string, turn: 1 | -1 }} end  core: the swirl's centre colour; sealedCore: the
+ *   centre's colour while closed. Together they tell the entrance from the exit. turn: which way the sparks go round.
+ */
+function drawPortal(ctx, t, { openness, spin, pulse }, { core, sealedCore, turn }) {
+  if (openness > 0) {
+    const reach = 9 + pulse / 2;
+    ctx.fillStyle = C.portalGlow;
+    ctx.globalAlpha = ALPHA.portalLight * openness;
+    ring(ctx, t, 0, reach);
+    ctx.globalAlpha = ALPHA.portalLightFar * openness;
+    ring(ctx, t, reach, reach + 3);
+    ctx.globalAlpha = 1;
+  }
+
+  // The stone ring, lit from the top-left like the rocks, with a dark outer edge.
+  for (let j = 0; j < TILE; j++) {
+    for (let i = 0; i < TILE; i++) {
+      const dx = i - 7.5,
+        dy = j - 7.5,
+        d = Math.hypot(dx, dy);
+      if (d < 5.5 || d >= 7) continue;
+      ctx.fillStyle = d >= 6.5 ? C.portalStoneEdge : dx + dy < 0 ? C.portalStoneLight : C.portalStone;
+      ctx.fillRect(t.x * TILE + i, t.y * TILE + j, 1, 1);
+    }
+  }
+  ctx.fillStyle = C.portalSealed;
+  ring(ctx, t, 0, 5.5);
+  ctx.fillStyle = sealedCore;
+  ring(ctx, t, 0, 1.5);
+
+  // The swirl, grown out to `openness` of the ring's middle.
+  const swirlRadius = 5.5 * openness;
+  for (const [inner, outer, colour] of [
+    [3.5, 5.5, C.portalOuter],
+    [1.5, 3.5, C.portalInner],
+    [0, 1.5, core],
+  ]) {
+    if (inner >= swirlRadius) continue;
+    ctx.fillStyle = colour;
+    ring(ctx, t, inner, Math.min(outer, swirlRadius));
+  }
+
+  // Three sparks going round, each with a dimmer pixel trailing behind it.
+  if (openness < 1) return;
+  for (let k = 0; k < 3; k++) {
+    const angle = turn * spin + (k * 2 * Math.PI) / 3;
+    ctx.fillStyle = C.portalInner;
+    dot(ctx, t, angle - turn * 0.5, 4.5);
+    ctx.fillStyle = C.portalSpark;
+    dot(ctx, t, angle, 4.5);
+  }
+}
+
+/** Fill the one art pixel at `angle` and `distance` from the centre of tile `t`. Uses the current fillStyle. */
+function dot(ctx, t, angle, distance) {
+  const i = Math.round(7.5 + distance * Math.cos(angle)),
+    j = Math.round(7.5 + distance * Math.sin(angle));
+  ctx.fillRect(t.x * TILE + i, t.y * TILE + j, 1, 1);
 }
 
 /** The route: a 2-pixel line through tile centres. A portal jump (two tiles not side by side) gets no line. */
@@ -244,23 +469,20 @@ function drawRoute(ctx, route) {
   }
 }
 
-/** Fill the pixels of tile `t` whose distance from the tile centre is in [inner, outer). Uses the current fillStyle. */
+/**
+ * Fill the pixels whose distance from the centre of tile `t` is in [inner, outer); an `outer` over 8 reaches into the
+ * tiles round it. Uses the current fillStyle.
+ */
 function ring(ctx, t, inner, outer) {
-  for (let j = 0; j < TILE; j++) {
-    for (let i = 0; i < TILE; i++) {
-      const d = Math.hypot(i - 7.5, j - 7.5);
-      if (d >= inner && d < outer) ctx.fillRect(t.x * TILE + i, t.y * TILE + j, 1, 1);
-    }
-  }
+  ringAround(ctx, t.x * TILE + 7.5, t.y * TILE + 7.5, inner, outer);
 }
 
-/** Draw a sprite (rows of letters) with its top-left corner at art pixel (px, py). */
-function sprite(ctx, { rows, colors }, px, py) {
-  rows.forEach((row, j) =>
-    [...row].forEach((ch, i) => {
-      if (ch === '.') return;
-      ctx.fillStyle = colors[ch];
-      ctx.fillRect(px + i, py + j, 1, 1);
-    }),
-  );
+/** Fill the pixels whose distance from art pixel (cx, cy) is in [inner, outer). Uses the current fillStyle. */
+function ringAround(ctx, cx, cy, inner, outer) {
+  for (let y = Math.floor(cy - outer); y <= Math.ceil(cy + outer); y++) {
+    for (let x = Math.floor(cx - outer); x <= Math.ceil(cx + outer); x++) {
+      const d = Math.hypot(x - cx, y - cy);
+      if (d >= inner && d < outer) ctx.fillRect(x, y, 1, 1);
+    }
+  }
 }
