@@ -1,8 +1,8 @@
 import { describe, test, expect } from 'vitest';
 import { findRoute } from './astar.js';
-import { FINAL_MAP, HALLWAY } from './map.js';
+import { FINAL_MAP, HALLWAY, parseMap } from './map.js';
 
-// The four runs on each map. `test.todo` until findRoute is written: then change it to `test`.
+// The four runs on each map.
 const MAPS = [
   {
     map: HALLWAY,
@@ -34,7 +34,23 @@ for (const { map, runs } of MAPS) {
         expect(result.route.length - 1).toBe(moves);
         expect(result.route[0]).toEqual(map.start);
         expect(result.route.at(-1)).toEqual(map.treasure);
+        expect(result.explored.at(-1)).toEqual(map.treasure); // stops when the treasure is taken off the queue
       });
     }
   });
 }
+
+// With the portal open, Manhattan walks to the portal exit first (5 energy), then finds it again through the portal
+// (3): the search must take the cheaper route and expand the exit again, or it reports 10 instead of 8.
+// prettier-ignore
+const CHEAPER_LATER = parseMap('Cheaper route found later', [
+  '#########',
+  '#TRXRS.P#',
+  '#########',
+]);
+
+test('a cheaper route found later replaces the first one', () => {
+  const result = findRoute(CHEAPER_LATER, { portalOpen: true, heuristic: 'manhattan' });
+  expect(result.energy).toBe(8);
+  expect(result.route.length - 1).toBe(5);
+});
