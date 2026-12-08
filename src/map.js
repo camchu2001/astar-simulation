@@ -21,14 +21,25 @@ export const ENTER_COST = { [FLOOR]: 1, [ROCK]: 4 };
 export const PORTAL_JUMP_COST = 1;
 
 /**
- * Energy for the move from tile `a` to tile `b`: the portal jump if they aren't side by side, else entering `b`.
+ * Whether the move from tile `a` to the next tile of a route, `b`, is the portal jump: the only move between tiles that
+ * aren't side by side.
+ * @param {Tile} a
+ * @param {Tile} b
+ * @returns {boolean}
+ */
+export function isPortalJump(a, b) {
+  return Math.abs(a.x - b.x) + Math.abs(a.y - b.y) !== 1;
+}
+
+/**
+ * Energy for the move from tile `a` to tile `b`: the portal jump, or entering `b`.
  * @param {GameMap} map
  * @param {Tile} a
  * @param {Tile} b
  * @returns {number}
  */
 export function moveCost(map, a, b) {
-  if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) !== 1) return PORTAL_JUMP_COST;
+  if (isPortalJump(a, b)) return PORTAL_JUMP_COST;
   return ENTER_COST[map.kinds[b.y][b.x]];
 }
 
@@ -102,7 +113,8 @@ export const HALLWAY = parseMap('Hallway test', [
 
 // The final map. The cheapest walk dodges the first rock but goes through the rock in the treasure room's doorway
 // (every way around it costs more). The portal entrance sits behind the start, so Manhattan rates it far too high and
-// never tries the jump; Zero tries it and finds the cheaper route.
+// never tries the jump; Zero tries it and finds the cheaper route. The treasure is two steps below the portal exit, so
+// the route out of the portal shows on the map.
 // prettier-ignore
 export const FINAL_MAP = parseMap('Final map', [
   '###F####F###F###',
@@ -110,8 +122,8 @@ export const FINAL_MAP = parseMap('Final map', [
   '#...#.##.#.###.#',
   '#.....#..#...#.#',
   '#.#.#...R#.R.#X#',
-  '#.S...R.....R.T#',
-  '#.#.#.R.R#.R.#.#',
+  '#.S...R.....R..#',
+  '#.#.#.R.R#.R.#T#',
   '#.....#..#...#.#',
   '#...#.#F.#.#F#.#',
   '#..............#',

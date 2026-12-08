@@ -19,6 +19,7 @@
   --amber-300: #ffc94a;
   --amber-400: #ffb347;
   --ember-400: #ff7b6b;
+  --ember-600: #d63a2f; /* the explorer's red shirt: stands out from the yellow route, chest and circle */
   --violet-100: #f4eeff; /* lightning */
   --violet-300: #c3a6ff;
   --violet-500: #7a5cff;
@@ -66,6 +67,7 @@
   --color-portal-dark: var(--violet-500);
   --color-portal-open: var(--amber-300); /* the portal button's word "Open" while the portal is open */
   --color-danger: var(--ember-400);
+  --color-energy: var(--amber-300); /* the energy legend's costs and lightning bolts */
 
   /* 3. Type: two self-hosted pixel fonts (loaded in src/main.js). */
   --font-display: 'Press Start 2P', ui-monospace, monospace; /* titles: a blocky arcade font */
@@ -96,17 +98,25 @@
   --shadow-depth: 8px; /* how far panels and buttons stand off the sky */
   --text-outline: 2px; /* dark edge round text that sits on the starry sky, so stars don't run into the letters */
   --portal-light-size: 12px; /* the portal's on/off light */
-  --icon-size: 21px; /* the ▶ and ↺ symbols, in the buttons and the readout: 7 squares of 3px, as tall as the letters */
+  --icon-size: 21px; /* the ▶, ↺ and lightning symbols: 7 squares of 3px, as tall as the letters */
+  --tile-icon-size: 32px; /* a map tile's picture in the energy legend: its 16 art pixels at 2px each */
   --portal-state-width: 6ch; /* fits "Closed", so the portal button keeps its width when it opens */
   --page-width: 90%; /* the maps' share of the window's width, so the night sky shows on both sides */
   --page-max-width: 1600px; /* keeps the maps from covering most of the sky on a big screen */
   --views-gap: var(--space-10); /* between the two maps */
+  --top-columns: 1fr auto 1fr; /* the top row: an empty side, the portal toggle, then the energy legend */
+  --top-areas: '. toggle legend';
 }
 
-/* Phones and narrow windows: the maps take the full width and sit closer, so their headings fit inside the panels. */
+/*
+ * Phones and narrow windows: the maps take the full width and sit closer, so their headings fit inside the panels, and
+ * the energy legend moves below the portal toggle, since the two don't fit side by side.
+ */
 @media (max-width: 720px) {
   :root {
     --page-width: 100%;
     --views-gap: var(--space-6);
+    --top-columns: auto;
+    --top-areas: 'toggle' 'legend';
   }
 }

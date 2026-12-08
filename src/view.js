@@ -2,7 +2,7 @@
 //
 // How the pixel look works: the canvas is drawn at a tiny size (16 art pixels per tile), then CSS enlarges it to fill
 // its column with smoothing off (image-rendering: pixelated), so every art pixel becomes a crisp square.
-import { moveCost, ROCK, WALL } from './map.js';
+import { isPortalJump, moveCost, ROCK, WALL } from './map.js';
 import { hash, sprite, swatch } from './art.js';
 
 /** Size of one map tile in art pixels. */
@@ -16,11 +16,17 @@ const PULSE_MS = 200; // one step of the portal's light growing and shrinking
 const FLICKER_MS = 160; // how long a torch's flame keeps one shape
 
 // The search replay, played after Play: the explored tiles appear one at a time in the order A* expanded them, then the
-// route draws in from the start, then the explorer walks it. Every tile takes the same time on both maps, so a search
-// that explores more tiles visibly takes longer.
-const EXPLORE_MS = 30; // one explored tile appears
-const ROUTE_MS = 40; // one more tile of the route line
+// treasure blinks on its own (A* stops when it takes the treasure), then keeps blinking while the route draws in from
+// the start, then the explorer walks it as soon as the line is drawn. If it jumps through the portal, it stands a while
+// on each end: a ring pulses out of the entrance before it jumps, then out of the exit once it comes out. A yellow
+// circle marks its arrival at the treasure. Every tile takes the same time on both maps, so a search that explores
+// more tiles visibly takes longer.
+const EXPLORE_MS = 80; // one explored tile appears: one per animation step, slow enough to follow the search
+const FOUND_MS = 1920; // the treasure blinks on its own for this long once the search takes it (4 flashes)
+const BLINK_MS = 240; // the treasure's flash stays on, then off, this long
+const ROUTE_MS = 40; // one more tile of the route line, drawn in while the treasure keeps blinking
 const WALK_MS = 200; // the explorer makes one move
+const PORTAL_WAIT_MS = 500; // how much longer it stands on each portal end, so the jump is easy to follow
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -64,11 +70,14 @@ const C = {
   portalSpark: swatch('violet-100'),
   explored: swatch('sakura-300'),
   newest: swatch('moon-100'),
+  treasureFlash: swatch('amber-100'),
   route: swatch('amber-100'),
+  arrivalRing: swatch('amber-300'),
+  jumpPulse: swatch('violet-100'),
   hat: swatch('clay-400'),
   skin: swatch('peach-200'),
   eye: swatch('night-950'),
-  shirt: swatch('amber-300'),
+  shirt: swatch('ember-600'),
   legs: swatch('sea-800'),
 };
 
@@ -146,10 +155,12 @@ const TORCH_HANDLE = {
  * @typedef {import('./map.js').GameMap} GameMap
  * @typedef {import('./map.js').Tile} Tile
  * @typedef {import('./astar.js').RouteFound | import('./astar.js').RouteUnreachable} SearchResult
- * @typedef {'exploring' | 'tracing' | 'walking' | 'done'} Phase
+ * @typedef {'exploring' | 'found' | 'tracing' | 'walking' | 'done'} Phase
  * @typedef {{ phase: Phase, explored: number, step: number, energy: number }} Progress
  *   How far the replay has got: explored tiles shown so far, the explorer's move number along the route and the energy
  *   it has spent getting there.
+ * @typedef {{ at: Tile, progress: number }} JumpPulse
+ *   A portal end pulsing while the explorer jumps: which end, and how far its ring has spread (0 to 1).
  * @typedef {{ openness: number, spin: number, pulse: number }} PortalLook
  *   openness: 0 closed, 1 open, in between while it opens or closes. spin: the sparks' angle in radians. pulse: 0, 1
  *   or 2, how far the open portal's light reaches this frame.
@@ -187,6 +198,11 @@ export function createGridView(canvas, map) {
   let playedAt = 0;
   /** @type {number[]} */
   let energyAfter = [0];
+  // Where on the route the explorer jumps through the portal: the entrance's index, or -1 if the route doesn't jump.
+  let jumpFrom = -1;
+  // When the explorer reaches each tile of the route, in ms after it starts walking.
+  /** @type {number[]} */
+  let arriveAt = [0];
   /** @type {((progress: Progress) => void) | null} */
   let onProgress = null;
   let lastReport = '';
@@ -205,10 +221,48 @@ export function createGridView(canvas, map) {
     t -= total * EXPLORE_MS;
     if (!result.found) return { phase: t < 0 ? 'exploring' : 'done', explored, step: 0, energy: 0 };
     if (t < 0) return { phase: 'exploring', explored, step: 0, energy: 0 };
-    t -= (moves + 1) * ROUTE_MS;
-    if (t < 0) return { phase: 'tracing', explored, step: 0, energy: 0 };
-    const step = Math.min(moves, Math.floor(t / WALK_MS));
-    return { phase: step === moves ? 'done' : 'walking', explored, step, energy: energyAfter[step] };
+    t -= FOUND_MS;
+    if (t < 0) return { phase: 'found', explored, step: 0, energy: 0 };
+    const walk = walkAt(now);
+    if (!walk) return { phase: 'tracing', explored, step: 0, energy: 0 };
+    return {
+      phase: walk.step === moves ? 'done' : 'walking',
+      explored,
+      step: walk.step,
+      energy: energyAfter[walk.step],
+    };
+  };
+
+  /**
+   * Where the explorer is along the route at time `now`: its move number and how long it has stood on that tile, or
+   * null before it starts walking (or with no route). With reduced motion on, it has already arrived.
+   * @returns {{ step: number, onTileFor: number } | null}
+   */
+  const walkAt = (now) => {
+    if (!result || !result.found) return null;
+    const moves = result.route.length - 1;
+    if (reducedMotion.matches) return { step: moves, onTileFor: Infinity };
+    const searched = result.explored.length * EXPLORE_MS;
+    const t = now - playedAt - searched - FOUND_MS - result.route.length * ROUTE_MS;
+    if (t < 0) return null;
+    let step = 0;
+    while (step < moves && arriveAt[step + 1] <= t) step++;
+    return { step, onTileFor: t - arriveAt[step] };
+  };
+
+  /** How long the explorer stands on route tile `i` before its next move: longer on either end of the portal jump. */
+  const timeOnTile = (i) => WALK_MS + (jumpFrom >= 0 && (i === jumpFrom || i === jumpFrom + 1) ? PORTAL_WAIT_MS : 0);
+
+  /**
+   * The portal end pulsing at time `now`: the entrance while the explorer stands on it before jumping, then the exit
+   * while it stands there after coming out. Null at any other time.
+   * @returns {JumpPulse | null}
+   */
+  const jumpPulseAt = (now) => {
+    const walk = walkAt(now);
+    if (!walk || jumpFrom < 0 || (walk.step !== jumpFrom && walk.step !== jumpFrom + 1)) return null;
+    if (walk.onTileFor >= timeOnTile(walk.step)) return null;
+    return { at: result.route[walk.step], progress: walk.onTileFor / timeOnTile(walk.step) };
   };
 
   /** How open the portal is at time `now`: 0 closed, 1 open. */
@@ -236,6 +290,7 @@ export function createGridView(canvas, map) {
       },
       still ? 0 : Math.floor(now / FLICKER_MS),
       result && result.found && progress ? result.route[progress.step] : map.start,
+      jumpPulseAt(now),
     );
     // Tell the page only when something it shows has changed.
     const report = progress ? `${progress.phase} ${progress.explored} ${progress.energy}` : '';
@@ -283,10 +338,14 @@ export function createGridView(canvas, map) {
       lastReport = '';
       playedAt = performance.now();
       energyAfter = [0];
+      jumpFrom = -1;
+      arriveAt = [0];
       if (result && result.found) {
         for (let i = 1; i < result.route.length; i++) {
           energyAfter.push(energyAfter[i - 1] + moveCost(map, result.route[i - 1], result.route[i]));
+          if (isPortalJump(result.route[i - 1], result.route[i])) jumpFrom = i - 1;
         }
+        for (let i = 1; i < result.route.length; i++) arriveAt.push(arriveAt[i - 1] + timeOnTile(i - 1));
       }
       drawFrame(playedAt);
       animate();
@@ -300,6 +359,24 @@ export function createGridView(canvas, map) {
       animate();
     },
   };
+}
+
+/**
+ * Draw one floor, rock or open portal tile into `canvas`, for the energy legend. CSS sets its size on the page.
+ * @param {HTMLCanvasElement} canvas
+ * @param {string} kind  FLOOR or ROCK from src/map.js, or 'portal' for an open portal entrance
+ */
+export function paintTileIcon(canvas, kind) {
+  canvas.width = TILE;
+  canvas.height = TILE;
+  const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
+  const here = { x: 0, y: 0 };
+  drawFloor(ctx, here.x, here.y);
+  if (kind === ROCK) drawRock(ctx, here.x, here.y);
+  if (kind === 'portal') {
+    const openLook = { openness: 1, spin: 0, pulse: 0 };
+    drawPortal(ctx, here, openLook, { core: C.portalCore, sealedCore: C.portalSealedCore, turn: 1 });
+  }
 }
 
 /**
@@ -326,7 +403,9 @@ function drawGround(ctx, map) {
 
 /**
  * The search result as far as the replay has got: explored tiles as squares, the newest one outlined while the search
- * is still going, then the route as a line growing from the start. Squares and line must look different.
+ * is still going, then the treasure's tile flashing on and off, then the route growing as a line from the start while
+ * it still flashes, then a yellow circle round the treasure once the explorer reaches it. Squares and line must look
+ * different.
  * @param {CanvasRenderingContext2D} ctx
  * @param {SearchResult} result
  * @param {Progress} progress
@@ -349,10 +428,19 @@ function drawReplay(ctx, result, progress, elapsed) {
     ctx.fillRect(t.x * TILE + TILE - 2, t.y * TILE + 1, 1, TILE - 2);
   }
   if (!result.found || progress.phase === 'exploring') return;
-  const shown =
-    progress.phase === 'tracing'
-      ? Math.floor((elapsed - result.explored.length * EXPLORE_MS) / ROUTE_MS) + 1
-      : result.route.length;
+  const treasure = result.route[result.route.length - 1];
+  const sinceFound = elapsed - result.explored.length * EXPLORE_MS;
+  const blinking = progress.phase === 'found' || progress.phase === 'tracing';
+  if (blinking && Math.floor(sinceFound / BLINK_MS) % 2 === 0) {
+    ctx.fillStyle = C.treasureFlash;
+    ctx.fillRect(treasure.x * TILE, treasure.y * TILE, TILE, TILE);
+  }
+  if (progress.phase === 'done') {
+    ctx.fillStyle = C.arrivalRing;
+    ring(ctx, treasure, 7.5, 9.5);
+  }
+  if (progress.phase === 'found') return;
+  const shown = progress.phase === 'tracing' ? Math.floor((sinceFound - FOUND_MS) / ROUTE_MS) + 1 : result.route.length;
   drawRoute(ctx, result.route.slice(0, Math.max(1, shown)));
 }
 
@@ -363,8 +451,9 @@ function drawReplay(ctx, result, progress, elapsed) {
  * @param {PortalLook} portalLook
  * @param {number} flicker  counts up every FLICKER_MS; each torch picks its flame shape from it.
  * @param {Tile} explorer  the tile the explorer stands on: the start, or how far it has walked along the route.
+ * @param {JumpPulse | null} jumpPulse  the portal end pulsing while the explorer jumps, if any.
  */
-function drawPieces(ctx, map, portalLook, flicker, explorer) {
+function drawPieces(ctx, map, portalLook, flicker, explorer, jumpPulse) {
   const { start, treasure, portal } = map;
   for (const t of map.torches) drawTorch(ctx, t, flicker);
   ctx.fillStyle = C.start;
@@ -372,6 +461,13 @@ function drawPieces(ctx, map, portalLook, flicker, explorer) {
   // The entrance has a bright core (a faint dot while sealed); the exit a dark one, and its sparks turn the other way.
   drawPortal(ctx, portal.entrance, portalLook, { core: C.portalCore, sealedCore: C.portalSealedCore, turn: 1 });
   drawPortal(ctx, portal.exit, portalLook, { core: C.portalHole, sealedCore: C.portalSealed, turn: -1 });
+  if (jumpPulse) {
+    // A bright ring spreading out from the portal end, and a bright dot in its middle.
+    const radius = 6 + 6 * jumpPulse.progress;
+    ctx.fillStyle = C.jumpPulse;
+    ring(ctx, jumpPulse.at, radius, radius + 1.5);
+    ring(ctx, jumpPulse.at, 0, 3.5);
+  }
   ctx.fillStyle = C.goldGlow;
   ctx.globalAlpha = ALPHA.glow;
   ring(ctx, treasure, 0, 7.5);
@@ -538,14 +634,14 @@ function dot(ctx, t, angle, distance) {
   ctx.fillRect(t.x * TILE + i, t.y * TILE + j, 1, 1);
 }
 
-/** The route: a 2-pixel line through tile centres. A portal jump (two tiles not side by side) gets no line. */
+/** The route: a 2-pixel line through tile centres. A portal jump gets no line. */
 function drawRoute(ctx, route) {
   ctx.fillStyle = C.route;
   for (let i = 0; i < route.length; i++) {
     const a = route[i],
       b = route[i + 1];
     ctx.fillRect(a.x * TILE + 7, a.y * TILE + 7, 2, 2);
-    if (b && Math.abs(a.x - b.x) + Math.abs(a.y - b.y) === 1) {
+    if (b && !isPortalJump(a, b)) {
       const x0 = Math.min(a.x, b.x) * TILE + 7,
         y0 = Math.min(a.y, b.y) * TILE + 7;
       ctx.fillRect(x0, y0, a.x === b.x ? 2 : TILE + 2, a.y === b.y ? 2 : TILE + 2);
