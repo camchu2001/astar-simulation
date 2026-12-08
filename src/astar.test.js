@@ -27,7 +27,7 @@ const MAPS = [
 for (const { map, runs } of MAPS) {
   describe(map.name, () => {
     for (const { portalOpen, heuristic, energy, moves } of runs) {
-      test.todo(`portal ${portalOpen ? 'open' : 'closed'}, ${heuristic}: energy ${energy} in ${moves} moves`, () => {
+      test(`portal ${portalOpen ? 'open' : 'closed'}, ${heuristic}: energy ${energy} in ${moves} moves`, () => {
         const result = findRoute(map, { portalOpen, heuristic });
         expect(result.found).toBe(true);
         expect(result.energy).toBe(energy);

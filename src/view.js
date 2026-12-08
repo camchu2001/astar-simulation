@@ -2,7 +2,7 @@
 //
 // How the pixel look works: the canvas is drawn at a tiny size (16 art pixels per tile), then CSS enlarges it to fill
 // its column with smoothing off (image-rendering: pixelated), so every art pixel becomes a crisp square.
-import { ROCK, WALL } from './map.js';
+import { ENTER_COST, PORTAL_JUMP_COST, ROCK, WALL } from './map.js';
 import { hash, sprite, swatch } from './art.js';
 
 /** Size of one map tile in art pixels. */
@@ -14,6 +14,13 @@ const FRAME_MS = 80; // one animation step
 const SPIN_MS = 1600; // one full turn of the sparks round an open portal
 const PULSE_MS = 200; // one step of the portal's light growing and shrinking
 const FLICKER_MS = 160; // how long a torch's flame keeps one shape
+
+// The search replay, played after Play: the explored tiles appear one at a time in the order A* expanded them, then the
+// route draws in from the start, then the explorer walks it. Every tile takes the same time on both maps, so a search
+// that explores more tiles visibly takes longer.
+const EXPLORE_MS = 30; // one explored tile appears
+const ROUTE_MS = 40; // one more tile of the route line
+const WALK_MS = 200; // the explorer makes one move
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -56,6 +63,7 @@ const C = {
   portalGlow: swatch('violet-300'),
   portalSpark: swatch('violet-100'),
   explored: swatch('sakura-300'),
+  newest: swatch('moon-100'),
   route: swatch('amber-100'),
   hat: swatch('clay-400'),
   skin: swatch('peach-200'),
@@ -138,6 +146,10 @@ const TORCH_HANDLE = {
  * @typedef {import('./map.js').GameMap} GameMap
  * @typedef {import('./map.js').Tile} Tile
  * @typedef {import('./astar.js').RouteFound | import('./astar.js').RouteUnreachable} SearchResult
+ * @typedef {'exploring' | 'tracing' | 'walking' | 'done'} Phase
+ * @typedef {{ phase: Phase, explored: number, step: number, energy: number }} Progress
+ *   How far the replay has got: explored tiles shown so far, the explorer's move number along the route and the energy
+ *   it has spent getting there.
  * @typedef {{ openness: number, spin: number, pulse: number }} PortalLook
  *   openness: 0 closed, 1 open, in between while it opens or closes. spin: the sparks' angle in radians. pulse: 0, 1
  *   or 2, how far the open portal's light reaches this frame.
@@ -147,14 +159,17 @@ const TORCH_HANDLE = {
  * Draw `map` into `canvas`. CSS stretches the canvas to its column's width (src/style.css).
  * @param {HTMLCanvasElement} canvas
  * @param {GameMap} map
- * @returns {{ show(result: SearchResult | null): void, setPortal(open: boolean): void }}
+ * @returns {{
+ *   show(result: SearchResult | null, onProgress?: (progress: Progress) => void): void,
+ *   setPortal(open: boolean): void,
+ * }}
  */
 export function createGridView(canvas, map) {
   canvas.width = map.width * TILE;
   canvas.height = map.height * TILE;
   const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
-  // The terrain and the search result only change with a new result, so they're drawn once onto this hidden canvas;
-  // each animation frame copies it and draws the portals and the pieces on top.
+  // The terrain never changes, so it's drawn once onto this hidden canvas; each animation frame copies it and draws the
+  // search replay, the portals and the pieces on top.
   const ground = document.createElement('canvas');
   ground.width = canvas.width;
   ground.height = canvas.height;
@@ -168,6 +183,33 @@ export function createGridView(canvas, map) {
   let changedAt = 0;
   let animating = false;
   let lastFrame = -1;
+  // The search replay: when it started, the energy spent after each move of the route, and who to tell as it goes.
+  let playedAt = 0;
+  /** @type {number[]} */
+  let energyAfter = [0];
+  /** @type {((progress: Progress) => void) | null} */
+  let onProgress = null;
+  let lastReport = '';
+
+  /**
+   * How far the replay has got at time `now`, or null with no result to replay. With reduced motion on, it's already
+   * finished.
+   * @returns {Progress | null}
+   */
+  const replayAt = (now) => {
+    if (!result) return null;
+    const total = result.explored.length;
+    const moves = result.found ? result.route.length - 1 : 0;
+    let t = reducedMotion.matches ? Infinity : Math.max(0, now - playedAt);
+    const explored = Math.min(total, Math.floor(t / EXPLORE_MS) + 1);
+    t -= total * EXPLORE_MS;
+    if (!result.found) return { phase: t < 0 ? 'exploring' : 'done', explored, step: 0, energy: 0 };
+    if (t < 0) return { phase: 'exploring', explored, step: 0, energy: 0 };
+    t -= (moves + 1) * ROUTE_MS;
+    if (t < 0) return { phase: 'tracing', explored, step: 0, energy: 0 };
+    const step = Math.min(moves, Math.floor(t / WALK_MS));
+    return { phase: step === moves ? 'done' : 'walking', explored, step, energy: energyAfter[step] };
+  };
 
   /** How open the portal is at time `now`: 0 closed, 1 open. */
   const opennessAt = (now) => {
@@ -182,6 +224,8 @@ export function createGridView(canvas, map) {
     const still = reducedMotion.matches;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(ground, 0, 0);
+    const progress = replayAt(now);
+    if (result && progress) drawReplay(ctx, result, progress, now - playedAt);
     drawPieces(
       ctx,
       map,
@@ -191,11 +235,18 @@ export function createGridView(canvas, map) {
         pulse: still ? 0 : [0, 1, 2, 1][Math.floor(now / PULSE_MS) % 4],
       },
       still ? 0 : Math.floor(now / FLICKER_MS),
+      result && result.found && progress ? result.route[progress.step] : map.start,
     );
+    // Tell the page only when something it shows has changed.
+    const report = progress ? `${progress.phase} ${progress.explored} ${progress.energy}` : '';
+    if (progress && onProgress && report !== lastReport) {
+      lastReport = report;
+      onProgress(progress);
+    }
   };
 
-  // Runs while the portal is opening or closing, while it's open (its sparks turn) and while the map has torches (their
-  // flames flicker). With reduced motion on, it draws once and stops.
+  // Runs while the portal is opening or closing, while it's open (its sparks turn), while the map has torches (their
+  // flames flicker) and while a search replay is playing. With reduced motion on, it draws once and stops.
   const tick = (now) => {
     const frame = Math.floor(now / FRAME_MS);
     if (frame !== lastFrame) {
@@ -204,7 +255,8 @@ export function createGridView(canvas, map) {
     }
     const settling = opennessAt(now) !== (portalOpen ? 1 : 0);
     const flickering = !reducedMotion.matches && (portalOpen || map.torches.length > 0);
-    if (settling || flickering) {
+    const replaying = result !== null && replayAt(now)?.phase !== 'done';
+    if (settling || flickering || replaying) {
       requestAnimationFrame(tick);
     } else {
       animating = false;
@@ -220,15 +272,24 @@ export function createGridView(canvas, map) {
     requestAnimationFrame(tick);
   };
 
-  drawGround(groundCtx, map, result);
+  drawGround(groundCtx, map);
   drawFrame(performance.now());
   animate();
 
   return {
-    show(next) {
+    show(next, progressListener) {
       result = next;
-      drawGround(groundCtx, map, result);
-      drawFrame(performance.now());
+      onProgress = progressListener ?? null;
+      lastReport = '';
+      playedAt = performance.now();
+      energyAfter = [0];
+      if (result && result.found) {
+        for (let i = 1; i < result.route.length; i++) {
+          energyAfter.push(energyAfter[i - 1] + moveCost(map, result.route[i - 1], result.route[i]));
+        }
+      }
+      drawFrame(playedAt);
+      animate();
     },
     setPortal(open) {
       if (open === portalOpen) return;
@@ -242,12 +303,11 @@ export function createGridView(canvas, map) {
 }
 
 /**
- * The parts that don't move with a new result: terrain, then the explored tiles and the route.
+ * The terrain: the part of the picture that never changes.
  * @param {CanvasRenderingContext2D} ctx
  * @param {GameMap} map
- * @param {SearchResult | null} result
  */
-function drawGround(ctx, map, result) {
+function drawGround(ctx, map) {
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
 
   // 1. Terrain.
@@ -262,15 +322,44 @@ function drawGround(ctx, map, result) {
       }
     }
   }
+}
 
-  // 2. Search result: explored tiles as squares, the route as a line. They must look different.
-  if (result) {
-    ctx.fillStyle = C.explored;
-    ctx.globalAlpha = ALPHA.explored;
-    for (const t of result.explored) ctx.fillRect(t.x * TILE + 2, t.y * TILE + 2, TILE - 4, TILE - 4);
-    ctx.globalAlpha = 1;
-    if (result.found) drawRoute(ctx, result.route);
+/**
+ * The search result as far as the replay has got: explored tiles as squares, the newest one outlined while the search
+ * is still going, then the route as a line growing from the start. Squares and line must look different.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {SearchResult} result
+ * @param {Progress} progress
+ * @param {number} elapsed  ms since the replay started
+ */
+function drawReplay(ctx, result, progress, elapsed) {
+  ctx.fillStyle = C.explored;
+  ctx.globalAlpha = ALPHA.explored;
+  for (let i = 0; i < progress.explored; i++) {
+    const t = result.explored[i];
+    ctx.fillRect(t.x * TILE + 2, t.y * TILE + 2, TILE - 4, TILE - 4);
   }
+  ctx.globalAlpha = 1;
+  if (progress.phase === 'exploring') {
+    const t = result.explored[progress.explored - 1];
+    ctx.fillStyle = C.newest;
+    ctx.fillRect(t.x * TILE + 1, t.y * TILE + 1, TILE - 2, 1);
+    ctx.fillRect(t.x * TILE + 1, t.y * TILE + TILE - 2, TILE - 2, 1);
+    ctx.fillRect(t.x * TILE + 1, t.y * TILE + 1, 1, TILE - 2);
+    ctx.fillRect(t.x * TILE + TILE - 2, t.y * TILE + 1, 1, TILE - 2);
+  }
+  if (!result.found || progress.phase === 'exploring') return;
+  const shown =
+    progress.phase === 'tracing'
+      ? Math.floor((elapsed - result.explored.length * EXPLORE_MS) / ROUTE_MS) + 1
+      : result.route.length;
+  drawRoute(ctx, result.route.slice(0, Math.max(1, shown)));
+}
+
+/** Energy for the move from tile `a` to tile `b`: the portal jump if they aren't side by side, else entering `b`. */
+function moveCost(map, a, b) {
+  if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) !== 1) return PORTAL_JUMP_COST;
+  return ENTER_COST[map.kinds[b.y][b.x]];
 }
 
 /**
@@ -279,8 +368,9 @@ function drawGround(ctx, map, result) {
  * @param {GameMap} map
  * @param {PortalLook} portalLook
  * @param {number} flicker  counts up every FLICKER_MS; each torch picks its flame shape from it.
+ * @param {Tile} explorer  the tile the explorer stands on: the start, or how far it has walked along the route.
  */
-function drawPieces(ctx, map, portalLook, flicker) {
+function drawPieces(ctx, map, portalLook, flicker, explorer) {
   const { start, treasure, portal } = map;
   for (const t of map.torches) drawTorch(ctx, t, flicker);
   ctx.fillStyle = C.start;
@@ -295,9 +385,9 @@ function drawPieces(ctx, map, portalLook, flicker) {
   sprite(ctx, CHEST, treasure.x * TILE + 2, treasure.y * TILE + 3);
   ctx.fillStyle = C.shadow;
   ctx.globalAlpha = ALPHA.shadow;
-  ctx.fillRect(start.x * TILE + 5, start.y * TILE + 13, 6, 1);
+  ctx.fillRect(explorer.x * TILE + 5, explorer.y * TILE + 13, 6, 1);
   ctx.globalAlpha = 1;
-  sprite(ctx, EXPLORER, start.x * TILE + 4, start.y * TILE + 2); // stands on the start until the walk is animated
+  sprite(ctx, EXPLORER, explorer.x * TILE + 4, explorer.y * TILE + 2);
 }
 
 /** Floor: a base colour with a few darker and lighter specks, placed the same way every time. */
