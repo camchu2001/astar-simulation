@@ -20,6 +20,18 @@ export const ENTER_COST = { [FLOOR]: 1, [ROCK]: 4 };
 /** Energy for the one-way jump from the portal entrance to the exit (only when the portal is open). */
 export const PORTAL_JUMP_COST = 1;
 
+/**
+ * Energy for the move from tile `a` to tile `b`: the portal jump if they aren't side by side, else entering `b`.
+ * @param {GameMap} map
+ * @param {Tile} a
+ * @param {Tile} b
+ * @returns {number}
+ */
+export function moveCost(map, a, b) {
+  if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) !== 1) return PORTAL_JUMP_COST;
+  return ENTER_COST[map.kinds[b.y][b.x]];
+}
+
 const KIND_OF = { '.': FLOOR, R: ROCK, '#': WALL, S: FLOOR, T: FLOOR, P: FLOOR, X: FLOOR, F: WALL };
 
 /**

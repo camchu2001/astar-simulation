@@ -2,7 +2,7 @@
 //
 // How the pixel look works: the canvas is drawn at a tiny size (16 art pixels per tile), then CSS enlarges it to fill
 // its column with smoothing off (image-rendering: pixelated), so every art pixel becomes a crisp square.
-import { ENTER_COST, PORTAL_JUMP_COST, ROCK, WALL } from './map.js';
+import { moveCost, ROCK, WALL } from './map.js';
 import { hash, sprite, swatch } from './art.js';
 
 /** Size of one map tile in art pixels. */
@@ -354,12 +354,6 @@ function drawReplay(ctx, result, progress, elapsed) {
       ? Math.floor((elapsed - result.explored.length * EXPLORE_MS) / ROUTE_MS) + 1
       : result.route.length;
   drawRoute(ctx, result.route.slice(0, Math.max(1, shown)));
-}
-
-/** Energy for the move from tile `a` to tile `b`: the portal jump if they aren't side by side, else entering `b`. */
-function moveCost(map, a, b) {
-  if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) !== 1) return PORTAL_JUMP_COST;
-  return ENTER_COST[map.kinds[b.y][b.x]];
 }
 
 /**
