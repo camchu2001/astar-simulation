@@ -31,14 +31,35 @@ function reset(heuristic) {
   resultText[heuristic].replaceChildren(playPrompt.content.cloneNode(true));
 }
 
-/** Search one map with the current portal setting, then show its route and energy. */
+/**
+ * The line under a map while its search replays: tiles explored while searching, energy spent while walking, and the
+ * totals once the explorer reaches the treasure.
+ * @param {import('./astar.js').RouteFound | import('./astar.js').RouteUnreachable} result
+ * @param {import('./view.js').Progress} progress
+ */
+function describe(result, progress) {
+  const tiles = (n) => `${n} tile${n === 1 ? '' : 's'} explored`;
+  switch (progress.phase) {
+    case 'exploring':
+      return `Searching… ${tiles(progress.explored)}`;
+    case 'tracing':
+      return `Route found · ${tiles(progress.explored)}`;
+    case 'walking':
+      return `Walking… energy ${progress.energy}`;
+    default:
+      return result.found
+        ? `Energy ${result.energy} · ${result.route.length - 1} moves · ${tiles(result.explored.length)}`
+        : `No route to the treasure · ${tiles(result.explored.length)}`;
+  }
+}
+
+/** Search one map with the current portal setting, then replay the search, the route and the walk. */
 function play(heuristic) {
   try {
     const result = findRoute(map, { portalOpen, heuristic });
-    views[heuristic].show(result);
-    resultText[heuristic].textContent = result.found
-      ? `Energy ${result.energy} · ${result.route.length - 1} moves`
-      : 'No route to the treasure.';
+    views[heuristic].show(result, (progress) => {
+      resultText[heuristic].textContent = describe(result, progress);
+    });
   } catch (err) {
     console.error(err);
     resultText[heuristic].textContent = err.message;
