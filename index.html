@@ -20,6 +20,9 @@
           d="M1 0h1v1h-1zM3 0h2v1h-2zM1 1h2v1h-2zM5 1h1v1h-1zM1 2h3v1h-3zM6 2h1v1h-1zM6 3h1v1h-1zM0 4h1v1h-1zM6 4h1v1h-1zM1 5h1v1h-1zM5 5h1v1h-1zM2 6h3v1h-3z"
         />
       </symbol>
+      <symbol id="icon-energy" viewBox="0 0 7 7">
+        <path d="M4 0h2v1h-2zM3 1h2v1h-2zM2 2h2v1h-2zM1 3h5v1h-5zM3 4h2v1h-2zM2 5h2v1h-2zM1 6h2v1h-2z" />
+      </symbol>
     </svg>
     <!-- What a map's readout says before it's played: "Press ▶". -->
     <template id="press-play"
@@ -32,9 +35,27 @@
 
     <!-- One portal setting for both maps; each map is then played on its own. -->
     <div class="layout">
-      <button id="portal-toggle" type="button" aria-pressed="false">
-        Portal: <strong id="portal-state">Closed</strong>
-      </button>
+      <div class="top">
+        <button id="portal-toggle" type="button" aria-pressed="false">
+          Portal: <strong id="portal-state">Closed</strong>
+        </button>
+        <!-- What each move costs: stepping onto rock, jumping through the open portal, or stepping onto floor.
+             src/main.js draws the tile pictures. -->
+        <dl class="panel legend">
+          <dt><canvas class="tile-icon" data-kind="rock" aria-hidden="true"></canvas>Rock</dt>
+          <dd>
+            4 <svg class="icon" role="img" aria-label="energy"><use href="#icon-energy" /></svg>
+          </dd>
+          <dt><canvas class="tile-icon" data-kind="portal" aria-hidden="true"></canvas>Portal jump</dt>
+          <dd>
+            1 <svg class="icon" role="img" aria-label="energy"><use href="#icon-energy" /></svg>
+          </dd>
+          <dt><canvas class="tile-icon" data-kind="floor" aria-hidden="true"></canvas>Floor</dt>
+          <dd>
+            1 <svg class="icon" role="img" aria-label="energy"><use href="#icon-energy" /></svg>
+          </dd>
+        </dl>
+      </div>
 
       <main class="views">
         <section class="panel view">

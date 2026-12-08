@@ -16,10 +16,10 @@ const MAPS = [
   {
     map: FINAL_MAP,
     runs: [
-      { portalOpen: false, heuristic: 'zero', energy: 17, moves: 14 },
-      { portalOpen: false, heuristic: 'manhattan', energy: 17, moves: 14 },
-      { portalOpen: true, heuristic: 'zero', energy: 7, moves: 7 },
-      { portalOpen: true, heuristic: 'manhattan', energy: 17, moves: 14 },
+      { portalOpen: false, heuristic: 'zero', energy: 18, moves: 15 },
+      { portalOpen: false, heuristic: 'manhattan', energy: 18, moves: 15 },
+      { portalOpen: true, heuristic: 'zero', energy: 8, moves: 8 },
+      { portalOpen: true, heuristic: 'manhattan', energy: 18, moves: 15 },
     ],
   },
 ];

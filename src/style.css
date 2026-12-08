@@ -133,8 +133,8 @@ button.primary {
 }
 
 /*
- * The pixel-art symbols (▶ Play, ↺ Reset): a 7×7 grid in the colour of the text round them, with sharp edges. The
- * same size in the buttons and in the readout's text.
+ * The pixel-art symbols (▶ Play, ↺ Reset, the lightning bolt for energy): a 7×7 grid in the colour of the text round
+ * them, with sharp edges. The same size in the buttons, the readout and the legend.
  */
 .symbols {
   display: none; /* only holds the drawings that each .icon shows */
@@ -144,6 +144,52 @@ button.primary {
   height: var(--icon-size);
   fill: currentColor;
   shape-rendering: crispEdges;
+}
+
+/* The top row: the portal toggle in the middle, the energy legend on the right (below the toggle on a phone). */
+.top {
+  width: 100%;
+  display: grid;
+  grid-template-columns: var(--top-columns);
+  grid-template-areas: var(--top-areas);
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-4);
+}
+#portal-toggle {
+  grid-area: toggle;
+  justify-self: center;
+}
+
+/* The energy legend: each kind of tile's picture and name, then its cost with the pixel lightning bolt. */
+.legend {
+  grid-area: legend;
+  justify-self: end;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-size-small);
+}
+.legend dt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.legend dd {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  gap: var(--space-1);
+  margin: 0;
+  color: var(--color-energy);
+}
+.tile-icon {
+  width: var(--tile-icon-size);
+  height: var(--tile-icon-size);
+  image-rendering: pixelated;
 }
 
 /* The portal's light: dark when closed, glowing violet when open. */

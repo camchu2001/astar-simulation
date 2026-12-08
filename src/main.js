@@ -6,7 +6,7 @@ import './theme.css';
 import './style.css';
 import { FINAL_MAP } from './map.js';
 import { findRoute } from './astar.js';
-import { createGridView } from './view.js';
+import { createGridView, paintTileIcon } from './view.js';
 import { paintBackdrop } from './backdrop.js';
 import { paintFavicon } from './favicon.js';
 
@@ -42,6 +42,8 @@ function describe(result, progress) {
   switch (progress.phase) {
     case 'exploring':
       return `Searching… ${tiles(progress.explored)}`;
+    case 'found':
+      return `Treasure found! · ${tiles(progress.explored)}`;
     case 'tracing':
       return `Route found · ${tiles(progress.explored)}`;
     case 'walking':
@@ -84,6 +86,8 @@ portalButton.addEventListener('click', () => {
   }
 });
 
-// Drawn after the buttons are wired, so an error while drawing the tab icon or the night scene can't stop the demo.
+// Drawn after the buttons are wired, so an error while drawing the tab icon, the legend or the night scene can't stop
+// the demo.
 paintFavicon(document.getElementById('favicon'));
+for (const canvas of document.querySelectorAll('canvas.tile-icon')) paintTileIcon(canvas, canvas.dataset.kind);
 paintBackdrop(document.getElementById('backdrop'), document.querySelector('.views'));
